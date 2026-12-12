@@ -1,5 +1,5 @@
 import type Matter from 'matter-js'
-import { BOX_WIDTH, BOX_HEIGHT, LIMIT_LINE_FROM_BOTTOM_RATIO } from './constants'
+import { BOX_WIDTH, BOX_HEIGHT, LIMIT_LINE_FROM_BOTTOM_RATIO, BACKGROUND } from './constants'
 import type { AnimalBody } from './physics'
 import { getAnimalImage, getImageCount } from './images'
 
@@ -65,17 +65,28 @@ export function render(
   const w = ctx.canvas.width
   const h = ctx.canvas.height
 
-  // 背景（キャンバス全体）
-  ctx.fillStyle = '#1e2430'
+  // 背景（キャンバス全体）：空のグラデーション（上から白→下へ薄い青）
+  const skyGradient = ctx.createLinearGradient(0, 0, 0, h)
+  skyGradient.addColorStop(0, BACKGROUND.SKY_TOP)
+  skyGradient.addColorStop(1, BACKGROUND.SKY_BOTTOM)
+  ctx.fillStyle = skyGradient
   ctx.fillRect(0, 0, w, h)
 
   ctx.save()
   ctx.translate(offsetX, offsetY)
   ctx.scale(scale, scale)
 
-  // 箱の内側（うっすら）
-  ctx.fillStyle = '#2a3242'
+  // 箱の内側：空のグラデーション（上から白→下へ薄い青）
+  const boxSkyGradient = ctx.createLinearGradient(0, 0, 0, BOX_HEIGHT)
+  boxSkyGradient.addColorStop(0, BACKGROUND.SKY_TOP)
+  boxSkyGradient.addColorStop(1, BACKGROUND.SKY_BOTTOM)
+  ctx.fillStyle = boxSkyGradient
   ctx.fillRect(0, 0, BOX_WIDTH, BOX_HEIGHT)
+
+  // 土の帯（箱の一番下、高さの5%）
+  const soilHeight = BOX_HEIGHT * BACKGROUND.SOIL_HEIGHT_RATIO
+  ctx.fillStyle = BACKGROUND.SOIL_COLOR
+  ctx.fillRect(0, BOX_HEIGHT - soilHeight, BOX_WIDTH, soilHeight)
 
   // 箱の壁と床
   ctx.strokeStyle = '#e0e6ef'
@@ -196,11 +207,11 @@ export function render(
     drawStarEffect(ctx, fx, now)
   }
 
-  // 落下位置のガイド線
+  // 落下位置のガイド線（控えめ：薄い色、細い線、広めの破線間隔）
   if (guideX !== null) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)'
-    ctx.lineWidth = 0.8
-    ctx.setLineDash([2, 2])
+    ctx.strokeStyle = 'rgba(120,140,160,0.35)'
+    ctx.lineWidth = 0.5
+    ctx.setLineDash([4, 6])
     ctx.beginPath()
     ctx.moveTo(guideX, 0)
     ctx.lineTo(guideX, BOX_HEIGHT)

@@ -63,6 +63,17 @@ export const EAT_FACING = {
 /** 上限の線：箱の高さに対する割合。下から測る（0.75 = 下から75%、上から25%）。 */
 export const LIMIT_LINE_FROM_BOTTOM_RATIO = 0.75
 
+/** 背景（空と土） */
+export const BACKGROUND = {
+  /** 空のグラデーション：上（白）→ 下（薄い青） */
+  SKY_TOP: '#ffffff',
+  SKY_BOTTOM: '#cfe8f7',
+  /** 土の帯：箱の高さに対する割合（0.05 = 高さの5%） */
+  SOIL_HEIGHT_RATIO: 0.05,
+  /** 土の帯の色 */
+  SOIL_COLOR: '#8b6f47',
+} as const
+
 /** 金の鷹で使う数値 */
 export const GOLDEN_EAGLE = {
   /** 金の鷹になったときのボーナス点 */
