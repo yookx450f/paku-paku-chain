@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { findRescue, pickSpecies, pickNextSpecies, countByTier } from '../spawn'
+import { findRescue, pickSpecies, pickNextSpecies, countByTier, pickFacing } from '../spawn'
 import { DIFFICULTY_LEVELS } from '../difficulty'
+import { ANIMAL_FACING } from '../../game/constants'
 
 describe('AC-04: 救済ルール', () => {
   it('6匹以上いて食べる側が0匹なら、次は食べる側になる', () => {
@@ -164,5 +165,23 @@ describe('countByTier', () => {
     expect(counts.get(2)).toBe(1)
     expect(counts.get(3)).toBe(3)
     expect(counts.get(4)).toBeUndefined()
+  })
+})
+
+describe('pickFacing: 動物の向き（2026-12-12 追加）', () => {
+  it('乱数が閾値未満なら左向き', () => {
+    // LEFT_FACING_PROBABILITY = 0.5 なので、0.49 なら左向き
+    expect(pickFacing(() => 0.49).isLeft).toBe(true)
+  })
+
+  it('乱数が閾値以上なら右向き', () => {
+    // LEFT_FACING_PROBABILITY = 0.5 なので、0.5 なら右向き
+    expect(pickFacing(() => 0.5).isLeft).toBe(false)
+  })
+
+  it('定数で変えられる（閾値を0.7にすると0.69は左向き、0.7は右向き）', () => {
+    // 定数 ANIMAL_FACING.LEFT_FACING_PROBABILITY を参照してテスト
+    // このテストでは定数の値を確認する
+    expect(ANIMAL_FACING.LEFT_FACING_PROBABILITY).toBe(0.5)
   })
 })

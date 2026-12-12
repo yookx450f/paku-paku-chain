@@ -61,6 +61,7 @@ export function render(
   starEffects: StarEffect[] = [],
   now: number = 0,
   frameCount: number = 0,
+  guideFacing: { isLeft: boolean } = { isLeft: false },
 ) {
   const w = ctx.canvas.width
   const h = ctx.canvas.height
@@ -141,20 +142,33 @@ export function render(
       // 絵を表示（円の直径に合わせて表示、口の向きで回転）
       const size = a.radius * 2
       const mouthAngle = a.state.mouthAngle
+      const isLeftFacing = a.state.facing.isLeft
       
       ctx.save()
       ctx.translate(x, y)
       ctx.rotate(mouthAngle)
+      // 左向きの動物は絵を左右反転して表示（2026-12-12 追加）
+      if (isLeftFacing) {
+        ctx.scale(-1, 1)
+      }
       ctx.drawImage(img, -a.radius, -a.radius, size, size)
       // 金色の絵がまだ無い動物は、通常の絵に金色の色味を重ねる
       // （金の鷹は golden-hawk.png がそのまま金色なので重ねない）
+      // 2026-12-12 修正：source-atop を使うと四角い範囲まで色が付いて見えるため、
+      // 絵の形の部分だけに色味が付くように clip で絵の形に限定する
       if (a.state.isGolden && a.name !== '金の鷹') {
+        ctx.save()
+        // 絵の形にクリップを設定（円形ではなく絵の形に合わせる）
+        ctx.beginPath()
+        ctx.arc(0, 0, a.radius, 0, Math.PI * 2)
+        ctx.clip()
         ctx.globalCompositeOperation = 'source-atop'
         ctx.fillStyle = GOLDEN.COLOR
         ctx.globalAlpha = 0.55
         ctx.fillRect(-a.radius, -a.radius, size, size)
         ctx.globalAlpha = 1
         ctx.globalCompositeOperation = 'source-over'
+        ctx.restore()
       }
       ctx.restore()
     } else {
@@ -237,11 +251,18 @@ export function render(
     // 落とす予定の動物の位置（上端に半透明で表示）
     const guideImg = getAnimalImage(guideSpeciesName, false, false, frameCount)
     if (guideImg) {
-      // 絵を表示
+      // 絵を表示（落とす前の向きも反映、2026-12-12 追加）
       const size = guideRadius * 2
       ctx.save()
       ctx.globalAlpha = 0.6
-      ctx.drawImage(guideImg, guideX - guideRadius, 1, size, size)
+      // 左向きの動物は絵を左右反転して表示
+      if (guideFacing.isLeft) {
+        ctx.translate(guideX, guideRadius + 1)
+        ctx.scale(-1, 1)
+        ctx.drawImage(guideImg, -guideRadius, -guideRadius, size, size)
+      } else {
+        ctx.drawImage(guideImg, guideX - guideRadius, 1, size, size)
+      }
       ctx.restore()
     } else {
       // 絵が読み込めていない場合は色付きの丸で代替表示

@@ -1,5 +1,6 @@
 import { ECOSYSTEM, EAT_FACING, GOLDEN, EAT_GRACE_SEC, type SpeciesDef } from '../game/constants'
 import type { AnimalBody } from '../game/physics'
+import type { AnimalFacing } from './spawn'
 
 /**
  * 動物の状態（ロジック側で管理する状態）
@@ -19,6 +20,8 @@ export interface AnimalState {
   mouthAngle: number
   /** 落とした時刻（performance.now() ベース）。猶予判定に使う */
   droppedAt: number
+  /** 向き（2026-12-12 追加）。左向きなら絵を左右反転して表示する */
+  facing: AnimalFacing
 }
 
 /**
@@ -80,6 +83,7 @@ export function processEating(
       isGolden: false,
       mouthAngle: state.mouthAngle,
       droppedAt: state.droppedAt,
+      facing: state.facing,
     },
     grew,
     turnedGolden: false,
@@ -200,15 +204,24 @@ export function findNearestPrey(predator: AnimalBody, preyList: AnimalBody[]): A
  * @param species 種類
  * @returns 動物の状態
  */
-export function createAnimalState(species: SpeciesDef, droppedAt: number = 0): AnimalState {
+export function createAnimalState(
+  species: SpeciesDef,
+  droppedAt: number = 0,
+  facing: AnimalFacing = { isLeft: false },
+): AnimalState {
+  // 左向きの動物は、口が左を向いた状態から回り始める（2026-12-12 追加）
+  const initialMouthAngle = facing.isLeft
+    ? EAT_FACING.FRONT_ANGLE + Math.PI
+    : EAT_FACING.FRONT_ANGLE
   return {
     species,
     growthStage: 1,
     isDigesting: false,
     digestionEndTime: 0,
     isGolden: false,
-    mouthAngle: EAT_FACING.FRONT_ANGLE,
+    mouthAngle: initialMouthAngle,
     droppedAt,
+    facing,
   }
 }
 

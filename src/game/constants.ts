@@ -60,6 +60,15 @@ export const EAT_FACING = {
   FACE_TOLERANCE: (15 * Math.PI) / 180,
 } as const
 
+/**
+ * 落とす動物の向き（2026-12-12 追加）。
+ * 右向きと左向きをランダムに決める。左向きは絵を左右反転して表示する。
+ */
+export const ANIMAL_FACING = {
+  /** 左向きの確率（0〜1）。0.5 なら半々 */
+  LEFT_FACING_PROBABILITY: 0.5,
+} as const
+
 /** 上限の線：箱の高さに対する割合。下から測る（0.75 = 下から75%、上から25%）。 */
 export const LIMIT_LINE_FROM_BOTTOM_RATIO = 0.75
 

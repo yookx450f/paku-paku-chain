@@ -1,4 +1,5 @@
 import type { SpeciesDef } from '../game/constants'
+import type { AnimalFacing } from './spawn'
 
 /**
  * ストックの状態。
@@ -6,6 +7,8 @@ import type { SpeciesDef } from '../game/constants'
 export interface StockState {
   /** 預けている動物（いなければ null） */
   stored: SpeciesDef | null
+  /** 預けている動物の向き（2026-12-12 追加） */
+  storedFacing: AnimalFacing | null
   /** 入れ替え可能か（1回落とすごとに1回まで） */
   canSwap: boolean
 }
@@ -14,7 +17,7 @@ export interface StockState {
  * ストックの状態を新規作成する。
  */
 export function createStockState(): StockState {
-  return { stored: null, canSwap: true }
+  return { stored: null, storedFacing: null, canSwap: true }
 }
 
 /**
@@ -35,11 +38,12 @@ export function createStockState(): StockState {
 export function depositOrSwap(
   stock: StockState,
   current: SpeciesDef,
+  currentFacing: AnimalFacing,
 ): { stock: StockState; swapped: boolean } {
   if (stock.stored === null) {
-    // 空の預け場所への預け入れ
+    // 空の預け場所への預け入れ（向きも保存、2026-12-12 追加）
     return {
-      stock: { stored: current, canSwap: stock.canSwap },
+      stock: { stored: current, storedFacing: currentFacing, canSwap: stock.canSwap },
       swapped: false,
     }
   }
@@ -48,9 +52,9 @@ export function depositOrSwap(
     // 入れ替え不可
     return { stock, swapped: false }
   }
-  // 入れ替え：今の動物と預けている動物を入れ替える
+  // 入れ替え：今の動物と預けている動物を入れ替える（向きも、2026-12-12 追加）
   return {
-    stock: { stored: current, canSwap: false },
+    stock: { stored: current, storedFacing: currentFacing, canSwap: false },
     swapped: true,
   }
 }

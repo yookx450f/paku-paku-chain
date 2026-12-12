@@ -557,3 +557,24 @@ describe('猶予期間：落とした直後は食べられない', () => {
     expect(EAT_GRACE_SEC).toBe(0.5)
   })
 })
+
+describe('動物の向き（2026-12-12 追加）', () => {
+  it('右向きの動物は口が右を向いた状態から始まる', () => {
+    const state = createAnimalState(SPECIES[0], 0, { isLeft: false })
+    expect(state.facing.isLeft).toBe(false)
+    expect(state.mouthAngle).toBeCloseTo(0, 5)
+  })
+
+  it('左向きの動物は口が左を向いた状態から始まる', () => {
+    const state = createAnimalState(SPECIES[0], 0, { isLeft: true })
+    expect(state.facing.isLeft).toBe(true)
+    // 左向きは π（180度）を向いた状態から始まる
+    expect(Math.abs(state.mouthAngle)).toBeCloseTo(Math.PI, 5)
+  })
+
+  it('facing を省略すると右向きになる（後方互換）', () => {
+    const state = createAnimalState(SPECIES[0])
+    expect(state.facing.isLeft).toBe(false)
+    expect(state.mouthAngle).toBeCloseTo(0, 5)
+  })
+})

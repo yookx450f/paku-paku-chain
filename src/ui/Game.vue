@@ -9,7 +9,7 @@ import {
   GOLDEN,
   type SpeciesDef,
 } from '../game/constants'
-import { pickNextSpecies } from '../logic/spawn'
+import { pickNextSpecies, pickFacing } from '../logic/spawn'
 import {
   clampVelocities,
   createAnimal,
@@ -53,6 +53,8 @@ const canvasRef = ref<HTMLCanvasElement | null>(null)
 let engine: Matter.Engine | null = null
 let animals: AnimalBody[] = []
 const nextSpecies = ref<SpeciesDef>(pickNextSpecies([], DIFFICULTY_LEVELS[0], Math.random).species)
+/** 次の動物の向き（2026-12-12 追加）。右向きと左向きをランダムに決める */
+const nextFacing = ref(pickFacing(Math.random))
 let guideX: number | null = null
 let cooldownUntil = 0
 let rafId = 0
@@ -140,7 +142,8 @@ function drop() {
   if (guideX === null) return
   if (isGameOver.value) return
   
-  const state = createAnimalState(nextSpecies.value, now)
+  // 向きを決めて動物の状態を作成（2026-12-12 追加）
+  const state = createAnimalState(nextSpecies.value, now, nextFacing.value)
   const a = createAnimal(guideX, nextSpecies.value.radius, nextSpecies.value.color, nextSpecies.value.name, state)
   animals.push(a)
   Matter.Composite.add(engine!.world, a.body)
@@ -156,6 +159,8 @@ function drop() {
   const entries = animals.map((a) => ({ tier: a.state.species.tier, isGolden: a.state.isGolden }))
   const result = pickNextSpecies(entries, currentDifficulty.value, Math.random)
   nextSpecies.value = result.species
+  // 次の動物の向きもランダムに決める（2026-12-12 追加）
+  nextFacing.value = pickFacing(Math.random)
   
   // 効果音：落とす
   playDrop()
@@ -182,13 +187,15 @@ function restart() {
   showLevelUp.value = false
   levelUpMessage.value = ''
   nextSpecies.value = pickNextSpecies([], DIFFICULTY_LEVELS[0], Math.random).species
+  // 向きもリセット（2026-12-12 追加）
+  nextFacing.value = pickFacing(Math.random)
   engine = createWorld().engine
   frameCount = 0
 }
 
 function handleStockClick() {
   if (isGameOver.value) return
-  const result = depositOrSwap(stock.value, nextSpecies.value)
+  const result = depositOrSwap(stock.value, nextSpecies.value, nextFacing.value)
   stock.value = result.stock
   if (result.swapped) {
     // 入れ替えが起きたら、預けていた動物を Next にする
@@ -196,8 +203,10 @@ function handleStockClick() {
     // 入れ替え後の Next は呼び出し側で決める）
     // ここでは単純に、預けていた動物と今の動物を入れ替える
     const temp = nextSpecies.value
+    const tempFacing = nextFacing.value
     nextSpecies.value = stock.value.stored!
-    stock.value = { stored: temp, canSwap: stock.value.canSwap }
+    nextFacing.value = stock.value.storedFacing!
+    stock.value = { stored: temp, storedFacing: tempFacing, canSwap: stock.value.canSwap }
   }
 }
 
@@ -431,6 +440,7 @@ function loop(time: number) {
       starEffects,
       now,
       frameCount,
+      nextFacing.value,
     )
   }
 }
@@ -472,6 +482,7 @@ onBeforeUnmount(() => {
           v-if="getAnimalImage(nextSpecies.name, false, false, frameCount)"
           :src="getAnimalImage(nextSpecies.name, false, false, frameCount)?.src"
           class="next-image"
+          :class="{ 'flip-horizontal': nextFacing.isLeft }"
           :alt="nextSpecies.name"
         />
         <span v-else class="next-dot" :style="{ background: nextSpecies.color }"></span>
@@ -483,6 +494,7 @@ onBeforeUnmount(() => {
           v-if="stock.stored && getAnimalImage(stock.stored.name, false, false, frameCount)"
           :src="getAnimalImage(stock.stored.name, false, false, frameCount)?.src"
           class="stock-image"
+          :class="{ 'flip-horizontal': stock.storedFacing?.isLeft }"
           :alt="stock.stored.name"
         />
         <span v-else-if="stock.stored" class="stock-dot" :style="{ background: stock.stored.color }"></span>
@@ -541,6 +553,11 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   background: #1e2430;
+}
+
+/* 左向きの動物は絵を左右反転して表示（2026-12-12 追加） */
+.flip-horizontal {
+  transform: scaleX(-1);
 }
 
 .hud {

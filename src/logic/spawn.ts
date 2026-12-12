@@ -1,5 +1,23 @@
-import { SPECIES, type SpeciesDef } from '../game/constants'
+import { SPECIES, ANIMAL_FACING, type SpeciesDef } from '../game/constants'
 import { type DifficultyLevel } from './difficulty'
+
+/**
+ * 動物の向き（2026-12-12 追加）。
+ * 右向き（false）と左向き（true）をランダムに決める。
+ */
+export interface AnimalFacing {
+  /** 左向きかどうか */
+  isLeft: boolean
+}
+
+/**
+ * 動物の向きをランダムに決める（純粋関数）。
+ * @param random 0以上1未満の乱数を返す関数
+ * @returns 向き（左向きなら isLeft: true）
+ */
+export function pickFacing(random: () => number = Math.random): AnimalFacing {
+  return { isLeft: random() < ANIMAL_FACING.LEFT_FACING_PROBABILITY }
+}
 
 /**
  * 盤面上の動物の数を数える（種類ごとの匹数）。
