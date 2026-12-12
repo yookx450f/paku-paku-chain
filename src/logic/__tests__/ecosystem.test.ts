@@ -119,6 +119,33 @@ describe('金色：どの動物も最大段階で食べると金色になる', (
     const result = findNearestPrey(predator, [prey])
     expect(result).toBeNull()
   })
+
+  it('金色の動物は食べる側にならない（金色のタカは獲物を探さない）', () => {
+    // 食べる側が金色のタカ、獲物に金色でないヘビ
+    const hawk = SPECIES.find((s) => s.tier === 5)! // タカ
+    const snake = SPECIES.find((s) => s.tier === 4)! // ヘビ
+    const goldenHawkState = createAnimalState(hawk)
+    goldenHawkState.isGolden = true
+
+    const predator: AnimalBody = {
+      body: { position: { x: 0, y: 0 } } as Matter.Body,
+      radius: 14.5,
+      color: '#ffd700',
+      name: '金のタカ',
+      state: goldenHawkState,
+    }
+    const prey: AnimalBody = {
+      body: { position: { x: 10, y: 0 } } as Matter.Body,
+      radius: 11,
+      color: snake.color,
+      name: snake.name,
+      state: createAnimalState(snake),
+    }
+
+    // 金色の動物は食べる側にならないので、獲物が見つからない
+    const result = findNearestPrey(predator, [prey])
+    expect(result).toBeNull()
+  })
 })
 
 describe('AC-01: 食べる関係は「ちょうど1つ下の段階」だけ', () => {

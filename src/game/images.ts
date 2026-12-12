@@ -11,10 +11,6 @@ const IMAGE_PATHS: Record<string, string[]> = {
   snake: ['/animals/snake-1.png', '/animals/snake-2.png'],
   hawk: ['/animals/hawk-1.png', '/animals/hawk-2.png', '/animals/hawk-3.png'],
   'golden-hawk': ['/animals/golden-hawk.png'],
-  'golden-fly': ['/animals/golden-fly-1.png'],
-  'golden-mantis': ['/animals/golden-mantis-1.png'],
-  'golden-lizard': ['/animals/golden-lizard-1.png'],
-  'golden-snake': ['/animals/golden-snake-1.png'],
 }
 
 /** 読み込まれた絵を保持するマップ */
@@ -25,6 +21,8 @@ const failedPaths: Set<string> = new Set()
 
 /**
  * 動物の種類から絵のパスの配列を取得する。
+ * 金色の絵（golden-{species}-1.png）がまだ無い場合は空配列を返す。
+ * 呼び出し側は、空配列のときに通常の絵へ金色の色味を重ねる。
  * @param speciesName 動物の名前（例：'ハエ', 'カマキリ'）
  * @param isGolden 金色かどうか
  * @returns 絵のパスの配列
@@ -41,7 +39,8 @@ export function getImagePaths(speciesName: string, isGolden: boolean = false): s
   const key = nameMap[speciesName]
   if (!key) return []
   
-  // 金色の動物の場合、golden-プレフィックスを追加
+  // 金色の動物の場合、golden-プレフィックスの絵があればそれを返す。
+  // 金色の絵がまだ無い場合は空配列（呼び出し側で通常の絵+金色の色味を使う）
   if (isGolden && key !== 'golden-hawk') {
     const goldenKey = `golden-${key}`
     return IMAGE_PATHS[goldenKey] || []
@@ -169,6 +168,7 @@ export function getAnimalImage(
 
 /**
  * 絵が読み込まれているか確認する。
+ * 金色の絵（golden-{species}-1.png）がまだ無い場合は false を返す。
  * @param speciesName 動物の名前
  * @param isGolden 金色かどうか
  * @returns 読み込まれていれば true
@@ -185,7 +185,7 @@ export function hasImage(speciesName: string, isGolden: boolean = false): boolea
   const key = nameMap[speciesName]
   if (!key) return false
   
-  // 金色の動物の場合、golden-プレフィックスを追加
+  // 金色の絵がまだ無い動物は false（呼び出し側で通常の絵+金色の色味を使う）
   let imageKey = key
   if (isGolden && key !== 'golden-hawk') {
     imageKey = `golden-${key}`
@@ -198,6 +198,7 @@ export function hasImage(speciesName: string, isGolden: boolean = false): boolea
 /**
  * 動物の種類で読み込まれている絵の枚数を返す。
  * 3枚目（目を閉じる）の有無の判定に使う。
+ * 金色の絵（golden-{species}-1.png）がまだ無い場合は 0 を返す。
  * @param speciesName 動物の名前
  * @param isGolden 金色かどうか
  * @returns 読み込まれている絵の枚数（0なら絵なし）
@@ -214,7 +215,7 @@ export function getImageCount(speciesName: string, isGolden: boolean = false): n
   const key = nameMap[speciesName]
   if (!key) return 0
   
-  // 金色の動物の場合、golden-プレフィックスを追加
+  // 金色の絵がまだ無い動物は 0（呼び出し側で通常の絵+金色の色味を使う）
   let imageKey = key
   if (isGolden && key !== 'golden-hawk') {
     imageKey = `golden-${key}`

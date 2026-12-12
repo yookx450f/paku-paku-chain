@@ -23,8 +23,11 @@ export function countByTier(tiers: number[]): Map<number, number> {
  *   次の出現は食べる側の動物にする。
  * - 対象が複数ある場合は、食物連鎖の下の段階（小さい動物側）を優先する。
  * - タカ（5段階）には食べる側がいないので救済の対象外。
- * - 金色の動物は「食べる側」に数えない（金色でない動物だけで数える）。
- *   金色の動物は食べる側にならないため、救済の判定にも含めない。
+ * - 数え方（2026-12-12 修正）：獲物側と食べる側で数え方が違う。
+ *   - 獲物側（対象の種類）：金色も含めて数える。
+ *     金色の獲物が溜まっているなら救済は働くべき。
+ *   - 食べる側（1つ上の段階）：金色を除いて数える。
+ *     金色は食べないので、掃除する役にはならない。
  *
  * @param entries 盤面上の動物（段階と金色かどうか）
  * @returns 救済が働くなら食べる側の段階（2〜5）、働かなければ null
@@ -33,18 +36,20 @@ export function findRescue(
   entries: { tier: number; isGolden: boolean }[],
   difficulty: DifficultyLevel,
 ): number | null {
-  // 金色でない動物だけを数える（金色の動物は数えない）
-  const counts = countByTier(
+  // 獲物側：金色も含めて数える（金色の獲物が溜まっていれば救済が働く）
+  const preyCounts = countByTier(entries.map((e) => e.tier))
+  // 食べる側：金色を除いて数える（金色は食べるので掃除する役にならない）
+  const predatorCounts = countByTier(
     entries.filter((e) => !e.isGolden).map((e) => e.tier),
   )
   // 下の段階（小さい動物側）から順にチェックする（優先順位）
   for (const species of SPECIES) {
     // タカ（5段階）は食べる側がいないので救済の対象外
     if (species.tier >= SPECIES.length) continue
-    const count = counts.get(species.tier) ?? 0
+    const count = preyCounts.get(species.tier) ?? 0
     if (count < difficulty.rescueThreshold) continue
-    // それを食べる側（1つ上の段階）の匹数
-    const predatorCount = counts.get(species.tier + 1) ?? 0
+    // それを食べる側（1つ上の段階）の匹数（金色を除いて数える）
+    const predatorCount = predatorCounts.get(species.tier + 1) ?? 0
     if (predatorCount === 0) {
       return species.tier + 1
     }

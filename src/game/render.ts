@@ -159,7 +159,8 @@ export function render(
       ctx.restore()
     } else {
       // 絵が読み込めていない場合は色付きの丸で代替表示
-      // 金色の動物の場合は金色の丸で表示
+      // 金色の動物は金色の丸で表示（金色の絵の代替表示は getAnimalImage 側の
+      // 「通常の絵＋金色の色味」で行う。ここは絵が一切読み込めていない場合）
       ctx.beginPath()
       ctx.arc(x, y, a.radius, 0, Math.PI * 2)
       ctx.fillStyle = a.state.isGolden ? GOLDEN.COLOR : a.color

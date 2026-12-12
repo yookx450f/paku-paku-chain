@@ -50,34 +50,47 @@ describe('AC-04: 救済ルール', () => {
     expect(findRescue(entries, DIFFICULTY_LEVELS[0])).toBe(5)
   })
 
-  it('金色の動物は数えない（金色でない動物だけで数える）', () => {
-    // ハエが6匹＋金色のハエ2匹
-    // 金色の動物は数えないので、ハエは6匹として数える
-    // カマキリ（食べる側）が0匹なら救済が働く
+  it('金色の獲物が溜まると救済が働く（獲物側は金色も含めて数える）', () => {
+    // 金色のハエが6匹、カマキリ（食べる側）が0匹
+    // 獲物側は金色も含めて数えるので、ハエは6匹として数える
+    // → 救済が働く（次はカマキリ）
     const entries = [
-      { tier: 1, isGolden: false },
-      { tier: 1, isGolden: false },
-      { tier: 1, isGolden: false },
-      { tier: 1, isGolden: false },
-      { tier: 1, isGolden: false },
-      { tier: 1, isGolden: false },
+      { tier: 1, isGolden: true },
+      { tier: 1, isGolden: true },
+      { tier: 1, isGolden: true },
+      { tier: 1, isGolden: true },
       { tier: 1, isGolden: true },
       { tier: 1, isGolden: true },
     ]
     expect(findRescue(entries, DIFFICULTY_LEVELS[0])).toBe(2)
   })
 
-  it('金色のハエが6匹以上でも、金色でない動物が6匹いなければ救済が働かない', () => {
-    // 金色のハエが6匹、カマキリが0匹
-    // 金色の動物は数えないので、ハエは0匹として数える
-    // → 救済の対象にならない（ハエが6匹いない扱い）
+  it('金色の食べる側だけでは救済が止まらない（食べる側は金色を除いて数える）', () => {
+    // ハエが6匹、金色のカマキリが1匹
+    // 食べる側は金色を除いて数えるので、カマキリは0匹
+    // → 金色のカマキリは掃除する役にならない。救済が働く（次はカマキリ）
     const entries = [
-      { tier: 1, isGolden: true },
-      { tier: 1, isGolden: true },
-      { tier: 1, isGolden: true },
-      { tier: 1, isGolden: true },
-      { tier: 1, isGolden: true },
-      { tier: 1, isGolden: true },
+      { tier: 1, isGolden: false },
+      { tier: 1, isGolden: false },
+      { tier: 1, isGolden: false },
+      { tier: 1, isGolden: false },
+      { tier: 1, isGolden: false },
+      { tier: 1, isGolden: false },
+      { tier: 2, isGolden: true },
+    ]
+    expect(findRescue(entries, DIFFICULTY_LEVELS[0])).toBe(2)
+  })
+
+  it('金色でない食べる側が1匹いれば救済が働かない', () => {
+    // ハエが6匹、カマキリ（通常）が1匹 → 食べる側が1匹いて救済なし
+    const entries = [
+      { tier: 1, isGolden: false },
+      { tier: 1, isGolden: false },
+      { tier: 1, isGolden: false },
+      { tier: 1, isGolden: false },
+      { tier: 1, isGolden: false },
+      { tier: 1, isGolden: false },
+      { tier: 2, isGolden: false },
     ]
     expect(findRescue(entries, DIFFICULTY_LEVELS[0])).toBeNull()
   })
