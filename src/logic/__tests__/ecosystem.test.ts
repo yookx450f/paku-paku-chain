@@ -13,8 +13,9 @@ import {
   isFacingPrey,
   createMouthFacing,
   updateMouthFacing,
+  isInGracePeriod,
 } from '../ecosystem'
-import { SPECIES, EAT_FACING, GOLDEN_EAGLE } from '../../game/constants'
+import { SPECIES, EAT_FACING, GOLDEN_EAGLE, EAT_GRACE_SEC } from '../../game/constants'
 import type { AnimalBody } from '../../game/physics'
 
 describe('金の鷹：タカが最大段階で食べると金の鷹になる', () => {
@@ -493,5 +494,21 @@ describe('消化時間の計算：全ての組み合わせで数値になる', (
         }
       }
     }
+  })
+})
+
+describe('猶予期間：落とした直後は食べられない', () => {
+  it('落とした直後（0.5秒未満）は猶予中', () => {
+    const state = createAnimalState(SPECIES[0], 0)
+    expect(isInGracePeriod(state, 400)).toBe(true)
+  })
+
+  it('落としてから0.5秒経過後は猶予終了', () => {
+    const state = createAnimalState(SPECIES[0], 0)
+    expect(isInGracePeriod(state, 500)).toBe(false)
+  })
+
+  it('猶予定数 EAT_GRACE_SEC は0.5秒', () => {
+    expect(EAT_GRACE_SEC).toBe(0.5)
   })
 })

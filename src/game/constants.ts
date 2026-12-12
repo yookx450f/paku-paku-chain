@@ -32,6 +32,9 @@ export const SPECIES: SpeciesDef[] = [
 /** 落とした直後の待ち時間（秒） */
 export const DROP_COOLDOWN_SEC = 0.5
 
+/** 落とした直後、食べられない猶予時間（秒） */
+export const EAT_GRACE_SEC = 0.5
+
 /** T2 で使う数値（食べる・育つ・巣立ち） */
 export const ECOSYSTEM = {
   /** 育つ倍率（半径） */

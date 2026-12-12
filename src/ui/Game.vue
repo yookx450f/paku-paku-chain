@@ -28,6 +28,7 @@ import {
   angleToPrey,
   isFacingPrey,
   updateMouthFacing,
+  isInGracePeriod,
 } from '../logic/ecosystem'
 import { createStockState, depositOrSwap, afterDrop, type StockState } from '../logic/stock'
 import { createScoreState, recordEat, recordGrow, recordFledge, recordGoldenEagle, type ScoreState } from '../logic/score'
@@ -137,7 +138,7 @@ function drop() {
   if (guideX === null) return
   if (isGameOver.value) return
   
-  const state = createAnimalState(nextSpecies.value)
+  const state = createAnimalState(nextSpecies.value, now)
   const a = createAnimal(guideX, nextSpecies.value.radius, nextSpecies.value.color, nextSpecies.value.name, state)
   animals.push(a)
   Matter.Composite.add(engine!.world, a.body)
@@ -277,9 +278,10 @@ function loop(time: number) {
 
     // 今触れている最も近い獲物を探す（複数いたら最も近い1匹）
     // 消える予定の動物は獲物にしない（食べられる側で二重消しになるため）
+    // 猶予中の動物は獲物にしない
     const prey = findNearestPrey(
       predator,
-      animals.filter((a) => !doomed.has(a.body)),
+      animals.filter((a) => !doomed.has(a.body) && !isInGracePeriod(a.state, now)),
     )
 
     // 口向きを更新（獲物の方向へ回る。いなければ正面へ戻る）

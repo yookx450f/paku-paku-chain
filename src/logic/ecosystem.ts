@@ -1,4 +1,4 @@
-import { ECOSYSTEM, EAT_FACING, GOLDEN_EAGLE, type SpeciesDef } from '../game/constants'
+import { ECOSYSTEM, EAT_FACING, GOLDEN_EAGLE, EAT_GRACE_SEC, type SpeciesDef } from '../game/constants'
 import type { AnimalBody } from '../game/physics'
 
 /**
@@ -17,6 +17,8 @@ export interface AnimalState {
   isGolden: boolean
   /** 口向き（ラジアン）。正面（向かって右）は 0 */
   mouthAngle: number
+  /** 落とした時刻（performance.now() ベース）。猶予判定に使う */
+  droppedAt: number
 }
 
 /**
@@ -88,6 +90,7 @@ export function processEating(
       digestionEndTime: now + digestionTime,
       isGolden: false,
       mouthAngle: state.mouthAngle,
+      droppedAt: state.droppedAt,
     },
     grew,
     fledged: false,
@@ -204,7 +207,7 @@ export function findNearestPrey(predator: AnimalBody, preyList: AnimalBody[]): A
  * @param species 種類
  * @returns 動物の状態
  */
-export function createAnimalState(species: SpeciesDef): AnimalState {
+export function createAnimalState(species: SpeciesDef, droppedAt: number = 0): AnimalState {
   return {
     species,
     growthStage: 1,
@@ -212,7 +215,18 @@ export function createAnimalState(species: SpeciesDef): AnimalState {
     digestionEndTime: 0,
     isGolden: false,
     mouthAngle: EAT_FACING.FRONT_ANGLE,
+    droppedAt,
   }
+}
+
+/**
+ * 落とした直後の猶予中かどうかを判定する。
+ * @param state 動物の状態
+ * @param now 現在の時刻（performance.now() ベース）
+ * @returns 猶予中なら true
+ */
+export function isInGracePeriod(state: AnimalState, now: number): boolean {
+  return now - state.droppedAt < EAT_GRACE_SEC * 1000
 }
 
 /**
