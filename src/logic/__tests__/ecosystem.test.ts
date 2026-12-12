@@ -7,11 +7,14 @@ import {
   createAnimalState,
   areTouching,
   findNearestPrey,
-  createContactTracker,
-  updateContact,
-  isContactLongEnough,
+  normalizeAngle,
+  angleToPrey,
+  stepTowardAngle,
+  isFacingPrey,
+  createMouthFacing,
+  updateMouthFacing,
 } from '../ecosystem'
-import { SPECIES, EAT_CONTACT_SECONDS, GOLDEN_EAGLE } from '../../game/constants'
+import { SPECIES, EAT_FACING, GOLDEN_EAGLE } from '../../game/constants'
 import type { AnimalBody } from '../../game/physics'
 
 describe('金の鷹：タカが最大段階で食べると金の鷹になる', () => {
@@ -400,118 +403,76 @@ describe('findNearestPrey: 最も近い獲物を選ぶ', () => {
   })
 })
 
-describe('食べる判定：0.3秒続けて触れていたら食べる', () => {
-  function createTestAnimal(x: number, y: number, radius: number, tier: number): AnimalBody {
-    const species = SPECIES.find((s) => s.tier === tier)!
-    const state = createAnimalState(species)
-    return {
-      body: {
-        position: { x, y },
-      } as Matter.Body,
-      radius,
-      color: species.color,
-      name: species.name,
-      state,
-    }
-  }
-
-  it('0.3秒未満の接触では食べない（経過時間が足りない）', () => {
-    const prey = createTestAnimal(3, 0, 4, 1) // ハエ（触れている）
-
-    let tracker = createContactTracker()
-    // 0.2秒だけ触れている
-    const r1 = updateContact(tracker, prey, 0)
-    tracker = r1.tracker
-    const r2 = updateContact(tracker, prey, 200)
-    tracker = r2.tracker
-
-    expect(r2.elapsedMs).toBe(200)
-    expect(isContactLongEnough(r2.elapsedMs)).toBe(false)
+describe('食べる判定：口の向き', () => {
+  it('右の相手は回らずに食べる（正面を向いたまま角度差0）', () => {
+    // 食べる側が原点、獲物が右（x+）にある
+    const preyAngle = angleToPrey({ x: 0, y: 0 }, { x: 10, y: 0 })
+    expect(preyAngle).toBeCloseTo(0, 5)
+    // 正面（0）を向いていれば、回らなくても向き合った判定になる
+    const facing = createMouthFacing()
+    expect(isFacingPrey(facing.angle, preyAngle)).toBe(true)
   })
 
-  it('0.3秒続けば食べる', () => {
-    const prey = createTestAnimal(3, 0, 4, 1) // ハエ（触れている）
-
-    let tracker = createContactTracker()
-    // 0.3秒（300ms）以上触れ続ける。フレーム間隔は 16ms 程度を想定。
-    let elapsed = 0
-    for (let t = 0; t <= 308; t += 16) {
-      const r = updateContact(tracker, prey, t)
-      tracker = r.tracker
-      elapsed = r.elapsedMs
-    }
-
-    expect(elapsed).toBeGreaterThanOrEqual(EAT_CONTACT_SECONDS * 1000)
-    expect(isContactLongEnough(elapsed)).toBe(true)
+  it('左の相手は半回転する（角度差が π）', () => {
+    // 食べる側が原点、獲物が左（x-）にある
+    const preyAngle = angleToPrey({ x: 0, y: 0 }, { x: -10, y: 0 })
+    // 左は π（-π でも同じ方向。正規化の境界で -π になる）
+    expect(Math.abs(preyAngle)).toBeCloseTo(Math.PI, 5)
+    // 正面（0）から回ると、半回転（π）必要
+    const facing = createMouthFacing()
+    expect(isFacingPrey(facing.angle, preyAngle)).toBe(false)
+    // 半回転する
+    const turned = stepTowardAngle(facing.angle, preyAngle, Math.PI)
+    expect(Math.abs(turned)).toBeCloseTo(Math.PI, 5)
+    expect(isFacingPrey(turned, preyAngle)).toBe(true)
   })
 
-  it('途中で離れたら計測がリセットされる', () => {
-    const prey = createTestAnimal(3, 0, 4, 1) // ハエ
-
-    let tracker = createContactTracker()
-    // 0.2秒触れている
-    let r = updateContact(tracker, prey, 0)
-    tracker = r.tracker
-    r = updateContact(tracker, prey, 200)
-    tracker = r.tracker
-    expect(r.elapsedMs).toBe(200)
-
-    // 離れる（prey = null）→ リセット
-    r = updateContact(tracker, null, 250)
-    tracker = r.tracker
-    expect(r.elapsedMs).toBe(0)
-    expect(tracker.preyBody).toBeNull()
-
-    // 再度触れても、0秒から測り直す
-    r = updateContact(tracker, prey, 300)
-    tracker = r.tracker
-    expect(r.elapsedMs).toBe(0)
-
-    // 0.2秒後
-    r = updateContact(tracker, prey, 500)
-    expect(r.elapsedMs).toBe(200)
-    expect(isContactLongEnough(r.elapsedMs)).toBe(false)
+  it('離れたら食べない（獲物がいなければ正面へ戻る）', () => {
+    // 獲物いない → preyAngle = null → 正面へ戻る
+    const facing = { angle: Math.PI / 2 } // 下を向いている
+    const updated = updateMouthFacing(facing, null, false, 0.1)
+    // 正面（0）へ向かう。0.1秒×300度/秒=30度なので、まだ90度-30度=60度
+    expect(updated.angle).toBeCloseTo(Math.PI / 2 - (300 * Math.PI) / 180 * 0.1, 5)
   })
 
-  it('別の獲物に乗り換えたら計測がリセットされる', () => {
-    const prey1 = createTestAnimal(3, 0, 4, 1) // ハエ
-    const prey2 = createTestAnimal(5, 0, 4, 1) // ハエ（別匹）
-
-    let tracker = createContactTracker()
-    let r = updateContact(tracker, prey1, 0)
-    tracker = r.tracker
-    r = updateContact(tracker, prey1, 200)
-    tracker = r.tracker
-    expect(r.elapsedMs).toBe(200)
-
-    // 別の獲物に触れた → 0秒から測り直す
-    r = updateContact(tracker, prey2, 250)
-    expect(r.elapsedMs).toBe(0)
-    expect(r.tracker.preyBody).toBe(prey2.body)
+  it('回る速さは毎秒300度（定数で変えられる）', () => {
+    expect(EAT_FACING.TURN_SPEED).toBeCloseTo((300 * Math.PI) / 180, 5)
   })
 
-  it('消化中は食べない（食べる側が消化中なら計測しない）', () => {
-    const predator = createTestAnimal(0, 0, 5, 2) // カマキリ
-    predator.state.isDigesting = true
-
-    // Game.vue のループでは isDigesting を見てはじくため、
-    // ここでは「消化中なら processEating の結果を使わない」ことを確認する。
-    // 消化中の状態から processEating しても、消化終了時刻は更新されない。
-    const before = predator.state.digestionEndTime
-    // 消化中なので食べる側としては使われない（findNearestPrey は返すので
-    // 呼び出し側ではじく）。ここではロジック側の契約を確認する。
-    expect(predator.state.isDigesting).toBe(true)
-    expect(before).toBe(0)
+  it('向き合った判定は角度差15度以内', () => {
+    const facing = { angle: 0 }
+    // 14度差 → 向き合った
+    expect(isFacingPrey(facing.angle, (14 * Math.PI) / 180)).toBe(true)
+    // 15度差（境界）→ 向き合った
+    expect(isFacingPrey(facing.angle, (15 * Math.PI) / 180)).toBe(true)
+    // 16度差 → 向いていない
+    expect(isFacingPrey(facing.angle, (16 * Math.PI) / 180)).toBe(false)
   })
 
-  it('EAT_CONTACT_SECONDS は 0.3 秒である', () => {
-    expect(EAT_CONTACT_SECONDS).toBe(0.3)
+  it('消化中は正面を向く', () => {
+    const facing = { angle: Math.PI / 2 } // 下を向いている
+    const updated = updateMouthFacing(facing, Math.PI / 2, true, 0.1)
+    // 消化中なので正面（0）へ向かう
+    expect(updated.angle).toBeCloseTo(Math.PI / 2 - (300 * Math.PI) / 180 * 0.1, 5)
   })
 
-  it('isContactLongEnough は境界値（300ms）で true になる', () => {
-    expect(isContactLongEnough(299)).toBe(false)
-    expect(isContactLongEnough(300)).toBe(true)
-    expect(isContactLongEnough(301)).toBe(true)
+  it('normalizeAngle は -π〜π に正規化する', () => {
+    expect(normalizeAngle(0)).toBe(0)
+    // π と -π は同じ方向（境界）。-π に寄る。
+    expect(normalizeAngle(Math.PI)).toBeCloseTo(-Math.PI, 5)
+    expect(normalizeAngle(-Math.PI)).toBeCloseTo(-Math.PI, 5)
+    // 3π → -π（同じ方向）
+    expect(normalizeAngle(Math.PI * 3)).toBeCloseTo(-Math.PI, 5)
+    expect(normalizeAngle(-Math.PI * 3)).toBeCloseTo(-Math.PI, 5)
+  })
+
+  it('stepTowardAngle は最短方向で回る', () => {
+    // 0 から π/2 へ：正方向に回る
+    expect(stepTowardAngle(0, Math.PI / 2, Math.PI)).toBeCloseTo(Math.PI / 2, 5)
+    // 0 から -π/2 へ：負方向に回る
+    expect(stepTowardAngle(0, -Math.PI / 2, Math.PI)).toBeCloseTo(-Math.PI / 2, 5)
+    // 差が maxStep より小さい場合は目標に到達
+    expect(stepTowardAngle(0, 0.1, 0.2)).toBeCloseTo(0.1, 5)
   })
 })
 

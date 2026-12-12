@@ -31,17 +31,13 @@ export interface StarEffect {
 
 /**
  * 食べようとしている獲物の表示情報。
- * 0.2秒の接触計測中に「今、誰を食べようとしているか」を示す。
+ * 口の向きで食べる判定している間、「今、誰を狙っているか」を示す。
  */
 export interface EatingIndicator {
   /** 食べようとしている獲物 */
   prey: AnimalBody
   /** 食べる側 */
   predator: AnimalBody
-  /** 経過時間（ms） */
-  elapsedMs: number
-  /** 必要時間（ms） */
-  requiredMs: number
 }
 
 /**
@@ -117,7 +113,7 @@ export function render(
     indicatorByPrey.set(ind.prey.body, ind)
   }
 
-  // 動物（色付きの丸＋名前ラベル＋Zzz表示）
+  // 動物（色付きの丸＋口の印＋名前ラベル＋Zzz表示）
   for (const a of animals) {
     const { x, y } = a.body.position
     ctx.beginPath()
@@ -127,6 +123,25 @@ export function render(
     ctx.strokeStyle = 'rgba(0,0,0,0.35)'
     ctx.lineWidth = 0.8
     ctx.stroke()
+
+    // 口（丸の右端の三角。口向き mouthAngle の方向を向く）
+    const mouthAngle = a.state.mouthAngle
+    const mx = x + Math.cos(mouthAngle) * a.radius
+    const my = y + Math.sin(mouthAngle) * a.radius
+    const mouthSize = Math.max(1.2, a.radius * 0.3)
+    ctx.beginPath()
+    ctx.moveTo(mx, my)
+    ctx.lineTo(
+      mx + Math.cos(mouthAngle + 2.4) * mouthSize,
+      my + Math.sin(mouthAngle + 2.4) * mouthSize,
+    )
+    ctx.lineTo(
+      mx + Math.cos(mouthAngle - 2.4) * mouthSize,
+      my + Math.sin(mouthAngle - 2.4) * mouthSize,
+    )
+    ctx.closePath()
+    ctx.fillStyle = '#1e2430'
+    ctx.fill()
 
     // 名前ラベル
     ctx.fillStyle = '#ffffff'
@@ -145,7 +160,7 @@ export function render(
       ctx.fillText('Zzz', x, zzzY)
     }
 
-    // 食べようとしている獲物の表示（輪＋吹き出し）
+    // 食べようとしている獲物の表示（破線＋吹き出し）
     const ind = indicatorByPrey.get(a.body)
     if (ind) {
       drawEatingIndicator(ctx, ind)
@@ -181,31 +196,19 @@ export function render(
 }
 
 /**
- * 「今、この獲物を食べようとしている」ことを示す表示を描く。
+ * 「今、この獲物を狙っている」ことを示す表示を描く。
  *
- * 形：獲物の周りに点線の輪（進捗に応じて弧が伸びる）＋
- * 食べる側から獲物へ向かう破線＋獲物の上に「ぱくっ…」の吹き出し。
- * 0.2秒たつと輪が閉じる（弧が一周する）。
+ * 形：食べる側から獲物へ向かう破線＋獲物の上に「ぱくっ…」の吹き出し。
  *
  * @param ctx キャンバス
  * @param ind 表示情報
  */
 function drawEatingIndicator(ctx: CanvasRenderingContext2D, ind: EatingIndicator) {
-  const { prey, predator, elapsedMs, requiredMs } = ind
+  const { prey, predator } = ind
   const px = prey.body.position.x
   const py = prey.body.position.y
-  const progress = Math.min(1, elapsedMs / requiredMs)
 
-  // 1) 獲物のまわりの輪（進捗の弧）
-  const ringRadius = prey.radius + 2.5
-  ctx.strokeStyle = '#ffd166'
-  ctx.lineWidth = 1.2
-  ctx.setLineDash([])
-  ctx.beginPath()
-  ctx.arc(px, py, ringRadius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress)
-  ctx.stroke()
-
-  // 2) 食べる側から獲物へ向かう破線（誰が食べようとしているか示す）
+  // 食べる側から獲物へ向かう破線（誰が狙っているか示す）
   const qx = predator.body.position.x
   const qy = predator.body.position.y
   ctx.strokeStyle = 'rgba(255,209,102,0.75)'
@@ -217,7 +220,7 @@ function drawEatingIndicator(ctx: CanvasRenderingContext2D, ind: EatingIndicator
   ctx.stroke()
   ctx.setLineDash([])
 
-  // 3) 吹き出し（獲物の上）
+  // 吹き出し（獲物の上）
   const bubbleText = 'ぱくっ…'
   const fontSize = Math.max(3, prey.radius * 0.65)
   ctx.font = `${fontSize}px sans-serif`

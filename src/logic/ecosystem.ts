@@ -1,5 +1,4 @@
-import type Matter from 'matter-js'
-import { ECOSYSTEM, EAT_CONTACT_SECONDS, GOLDEN_EAGLE, type SpeciesDef } from '../game/constants'
+import { ECOSYSTEM, EAT_FACING, GOLDEN_EAGLE, type SpeciesDef } from '../game/constants'
 import type { AnimalBody } from '../game/physics'
 
 /**
@@ -16,6 +15,8 @@ export interface AnimalState {
   digestionEndTime: number
   /** 金の鷹かどうか（タカが最大段階で食べると true になる） */
   isGolden: boolean
+  /** 口向き（ラジアン）。正面（向かって右）は 0 */
+  mouthAngle: number
 }
 
 /**
@@ -86,6 +87,7 @@ export function processEating(
       isDigesting: true,
       digestionEndTime: now + digestionTime,
       isGolden: false,
+      mouthAngle: state.mouthAngle,
     },
     grew,
     fledged: false,
@@ -209,74 +211,113 @@ export function createAnimalState(species: SpeciesDef): AnimalState {
     isDigesting: false,
     digestionEndTime: 0,
     isGolden: false,
+    mouthAngle: EAT_FACING.FRONT_ANGLE,
   }
 }
 
 /**
- * 食べる側ごとの「獲物への接触計測」の状態。
- * 0.2秒続けて触れていないと食べない、という手触り作りのために使う。
+ * 角度を -π〜π の範囲に正規化する。
+ * @param angle ラジアン
+ * @returns -π 以上 π 未満の角度
  */
-export interface ContactTracker {
-  /** 今触れている獲物の Body（いなければ null） */
-  preyBody: Matter.Body | null
-  /** その獲物に触れ始めた時刻（performance.now() ベース、ms） */
-  since: number
+export function normalizeAngle(angle: number): number {
+  let a = angle
+  while (a >= Math.PI) a -= Math.PI * 2
+  while (a < -Math.PI) a += Math.PI * 2
+  return a
 }
 
 /**
- * 接触計測の状態を新規作成する。
+ * 食べる側から獲物への方向（ラジアン）を計算する。
+ * 正面は向かって右（0 ラジアン）。Canvas 座標は y が下向きなので、
+ * atan2(dy, dx) の dy 反転なしでそのまま角度になる。
+ * @param predator 食べる側の位置
+ * @param prey 獲物の位置
+ * @returns 食べる側から見た獲物の方向（ラジアン、-π〜π）
  */
-export function createContactTracker(): ContactTracker {
-  return { preyBody: null, since: 0 }
+export function angleToPrey(
+  predator: { x: number; y: number },
+  prey: { x: number; y: number },
+): number {
+  return normalizeAngle(Math.atan2(prey.y - predator.y, prey.x - predator.x))
 }
 
 /**
- * 接触計測を更新する。純粋関数（新しいオブジェクトを返す）。
+ * 現在の口向きから目標角度へ向かって1ステップ回ったあとの角度を返す。
+ * 回転方向は「差が短い方」（最短回転）。
+ * @param currentAngle 現在の口向き（ラジアン）
+ * @param targetAngle 目標角度（ラジアン）
+ * @param maxStep 1ステップで回れる最大角度（ラジアン）
+ * @returns 回ったあとの角度（-π〜π に正規化）
+ */
+export function stepTowardAngle(
+  currentAngle: number,
+  targetAngle: number,
+  maxStep: number,
+): number {
+  const diff = normalizeAngle(targetAngle - currentAngle)
+  if (Math.abs(diff) <= maxStep) return normalizeAngle(targetAngle)
+  return normalizeAngle(currentAngle + Math.sign(diff) * maxStep)
+}
+
+/**
+ * 口が相手の方向を向いているか判定する。
+ * 角度の差が FACE_TOLERANCE（15度）以内なら true。
+ * @param mouthAngle 口向き（ラジアン）
+ * @param preyAngle 獲物の方向（ラジアン）
+ * @returns 向き合っていれば true
+ */
+export function isFacingPrey(mouthAngle: number, preyAngle: number): boolean {
+  const diff = Math.abs(normalizeAngle(preyAngle - mouthAngle))
+  return diff <= EAT_FACING.FACE_TOLERANCE
+}
+
+/**
+ * 食べる側ごとの「口向き」の状態。
+ * 接触時間ではなく口の向きで食べる判定を行うために使う。
+ */
+export interface MouthFacing {
+  /** 現在の口向き（ラジアン）。正面（向かって右）は 0 */
+  angle: number
+}
+
+/**
+ * 口向きの状態を新規作成する（正面＝右を向く）。
+ */
+export function createMouthFacing(): MouthFacing {
+  return { angle: EAT_FACING.FRONT_ANGLE }
+}
+
+/**
+ * 口向きを更新する。純粋関数（新しいオブジェクトを返す）。
  *
  * ルール:
- * - 今触れている獲物（prey）が前と変わったら、計測をリセットして anew にし直す。
- * - 前と同じ獲物に触れ続けているなら、経過時間を積み上げる。
- * - 離れていたら（prey が null）計測をリセットする。
+ * - 消化中は正面（右）を向く。
+ * - 狙っている獲物がいれば、その方向へ毎秒 TURN_SPEED で回る。
+ * - 獲物がいなければ正面（右）へ戻る。
  *
- * @param tracker 現在の計測状態
- * @param prey 今フレームで触れている獲物（いなければ null）
- * @param now 現在の時刻（performance.now() ベース、ms）
- * @returns { tracker, elapsedMs } 更新後の計測状態と経過時間（ms）
+ * @param facing 現在の口向き
+ * @param preyAngle 狙っている獲物の方向（ラジアン、いなければ null）
+ * @param isDigesting 消化中かどうか
+ * @param dtSec フレーム時間（秒）
+ * @returns 更新後の口向き
  */
-export function updateContact(
-  tracker: ContactTracker,
-  prey: AnimalBody | null,
-  now: number,
-): { tracker: ContactTracker; elapsedMs: number } {
-  if (prey === null) {
-    // 離れたらリセット
-    return { tracker: createContactTracker(), elapsedMs: 0 }
-  }
-
-  if (tracker.preyBody === prey.body) {
-    // 同じ獲物に触れ続けている
-    return { tracker, elapsedMs: now - tracker.since }
-  }
-
-  // 別の獲物（または初回）に触れた → 計測し直す
-  return {
-    tracker: { preyBody: prey.body, since: now },
-    elapsedMs: 0,
-  }
+export function updateMouthFacing(
+  facing: MouthFacing,
+  preyAngle: number | null,
+  isDigesting: boolean,
+  dtSec: number,
+): MouthFacing {
+  const target = isDigesting || preyAngle === null
+    ? EAT_FACING.FRONT_ANGLE
+    : preyAngle
+  const maxStep = EAT_FACING.TURN_SPEED * dtSec
+  return { angle: stepTowardAngle(facing.angle, target, maxStep) }
 }
 
 /**
- * 接触が EAT_CONTACT_SECONDS 続いたかどうかを判定する。
- * @param elapsedMs 経過時間（ms）
- * @returns 0.2秒以上続いていれば true
- */
-export function isContactLongEnough(elapsedMs: number): boolean {
-  return elapsedMs >= EAT_CONTACT_SECONDS * 1000
-}
-
-/**
- * 食べる側が「今触れている」獲物を探す。
- * findNearestPrey と同じく、食べられる関係かつ触れている獲物のうち最も近い1匹を返す。
+ * 食べる側が「今狙っている」獲物を探す。
+ * 食べられる関係で触れている獲物のうち、最も近い1匹を返す。
  * 消化中かどうかはここでは判定しない（呼び出し側で isDigesting を見る）。
  *
  * @param predator 食べる側の動物

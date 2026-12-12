@@ -5,7 +5,6 @@ import {
   BOX_WIDTH,
   BOX_HEIGHT,
   DROP_COOLDOWN_SEC,
-  EAT_CONTACT_SECONDS,
   PHYSICS,
   GOLDEN_EAGLE,
   type SpeciesDef,
@@ -26,10 +25,9 @@ import {
   findNearestPrey,
   processEating,
   calculateRadius,
-  createContactTracker,
-  updateContact,
-  isContactLongEnough,
-  type ContactTracker,
+  angleToPrey,
+  isFacingPrey,
+  updateMouthFacing,
 } from '../logic/ecosystem'
 import { createStockState, depositOrSwap, afterDrop, type StockState } from '../logic/stock'
 import { createScoreState, recordEat, recordGrow, recordFledge, recordGoldenEagle, type ScoreState } from '../logic/score'
@@ -83,8 +81,8 @@ const isBlinking = ref(false)
 /** 金の鷹の数 */
 const goldenEagleCount = ref(0)
 
-/** 食べる側ごとの接触計測（Body → 計測状態） */
-const contactTrackers = new Map<Matter.Body, ContactTracker>()
+/** 食べる側ごとの口向き（Body → 口向き状態） */
+const mouthFacings = new Map<Matter.Body, { angle: number }>()
 
 /** 星エフェクト（巣立ち・食べられた表現）。物理の対象から外したあと表示し続ける。 */
 const starEffects: StarEffect[] = []
@@ -168,7 +166,7 @@ function restart() {
   animals = []
   guideX = null
   cooldownUntil = 0
-  contactTrackers.clear()
+  mouthFacings.clear()
   starEffects.length = 0
   stock.value = createStockState()
   scoreState.value = createScoreState()
@@ -257,18 +255,23 @@ function loop(time: number) {
     a.state = updateDigestion(a.state, now)
   }
 
-  // 食べる判定：0.2秒続けて触れていたら食べる
+  // 食べる判定：口が相手の方向を向いたら食べる
   const indicators: EatingIndicator[] = []
   const toRemove: AnimalBody[] = []
   // このフレームで「消える予定」の動物（食べられる側・巣立ちする側）。
   // 食べる側としての判定から除外し、同一フレームでの入れ違いを防ぐ。
   const doomed = new Set<Matter.Body>()
+  const dtSec = dt / 1000
 
   for (const predator of animals) {
-    // 消化中は食べない（既存ルールを維持）
+    // 消化中は食べない（既存ルールを維持）。消化中は正面を向く。
     if (predator.state.isDigesting) {
-      // 消化中は計測をリセットしておく
-      contactTrackers.set(predator.body, createContactTracker())
+      predator.state.mouthAngle = updateMouthFacing(
+        { angle: predator.state.mouthAngle },
+        null,
+        true,
+        dtSec,
+      ).angle
       continue
     }
 
@@ -279,23 +282,24 @@ function loop(time: number) {
       animals.filter((a) => !doomed.has(a.body)),
     )
 
-    // 接触計測を更新（途中で離れたらリセット）
-    const tracker = contactTrackers.get(predator.body) ?? createContactTracker()
-    const { tracker: nextTracker, elapsedMs } = updateContact(tracker, prey, now)
-    contactTrackers.set(predator.body, nextTracker)
+    // 口向きを更新（獲物の方向へ回る。いなければ正面へ戻る）
+    const preyAngle = prey
+      ? angleToPrey(predator.body.position, prey.body.position)
+      : null
+    predator.state.mouthAngle = updateMouthFacing(
+      { angle: predator.state.mouthAngle },
+      preyAngle,
+      false,
+      dtSec,
+    ).angle
 
     if (!prey) continue
 
-    // 食べようとしている表示のため、計測中の獲物を記録する
-    indicators.push({
-      prey,
-      predator,
-      elapsedMs,
-      requiredMs: EAT_CONTACT_SECONDS * 1000,
-    })
+    // 狙っている表示のため、狙っている獲物を記録する
+    indicators.push({ prey, predator })
 
-    // 0.2秒続いたか
-    if (!isContactLongEnough(elapsedMs)) continue
+    // 口が相手の方向を向いたか
+    if (!isFacingPrey(predator.state.mouthAngle, preyAngle!)) continue
 
     // 食べる処理
     const oldGrowthStage = predator.state.growthStage
@@ -395,9 +399,6 @@ function loop(time: number) {
         `[食べた] ${predator.name} が ${prey.name} を食べました（段階${predator.state.growthStage}、消化 ${((result.newState.digestionEndTime - now) / 1000).toFixed(1)}秒、${eatResult.points}点）`,
       )
     }
-
-    // 食べたので計測をリセット
-    contactTrackers.set(predator.body, createContactTracker())
   }
 
   // 消す対象を反映（食べる側・獲物どちらの場合もある）
@@ -407,7 +408,6 @@ function loop(time: number) {
       Matter.Composite.remove(engine.world, victim.body)
       animals.splice(index, 1)
     }
-    contactTrackers.delete(victim.body)
   }
 
   // 終了判定を更新

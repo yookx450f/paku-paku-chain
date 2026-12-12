@@ -45,11 +45,17 @@ export const ECOSYSTEM = {
 } as const
 
 /**
- * 食べる判定に必要な接触時間（秒）。
- * 食べる側と獲物がこの秒数だけ「続けて」触れていたら食べる。
- * 途中で離れたら計測はリセットする。
+ * 食べる判定：口の向き。
+ * 正面は向かって右（0 ラジアン）。口が相手の方向を向いたら食べる。
  */
-export const EAT_CONTACT_SECONDS = 0.3
+export const EAT_FACING = {
+  /** 正面の向き（ラジアン）。向かって右 = 0 */
+  FRONT_ANGLE: 0,
+  /** 回る速さ（ラジアン/秒）。300度/秒 */
+  TURN_SPEED: (300 * Math.PI) / 180,
+  /** 向き合ったと判定する角度の差（ラジアン）。15度以内 */
+  FACE_TOLERANCE: (15 * Math.PI) / 180,
+} as const
 
 /** 上限の線：箱の高さに対する割合。下から測る（0.75 = 下から75%、上から25%）。 */
 export const LIMIT_LINE_FROM_BOTTOM_RATIO = 0.75
