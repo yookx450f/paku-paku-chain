@@ -1,0 +1,59 @@
+/**
+ * T1 で使う数値をすべてここに集約する。
+ * 単位は「箱の幅 = 100」を基準にしたゲーム内単位。
+ */
+
+/** 箱（ゲーム内単位） */
+export const BOX_WIDTH = 100
+export const BOX_HEIGHT = 160
+
+/** 動物の種類（仕様書 1.1 の表どおり） */
+export interface SpeciesDef {
+  /** 段階（1〜5） */
+  tier: number
+  /** 名前 */
+  name: string
+  /** 半径（箱の幅=100） */
+  radius: number
+  /** 出現率（0〜1） */
+  rate: number
+  /** 色（T1 は色付きの丸で表示する） */
+  color: string
+}
+
+export const SPECIES: SpeciesDef[] = [
+  { tier: 1, name: 'ハエ', radius: 4, rate: 0.4, color: '#8d99ae' },
+  { tier: 2, name: 'カマキリ', radius: 6, rate: 0.25, color: '#7cb518' },
+  { tier: 3, name: 'トカゲ', radius: 8.5, rate: 0.2, color: '#3d9970' },
+  { tier: 4, name: 'ヘビ', radius: 11, rate: 0.1, color: '#9b5de5' },
+  { tier: 5, name: 'タカ', radius: 14.5, rate: 0.05, color: '#b5651d' },
+]
+
+/** 落とした直後の待ち時間（秒） */
+export const DROP_COOLDOWN_SEC = 0.5
+
+/** 上限の線：箱の高さに対する割合。下から測る（0.75 = 下から75%、上から25%）。 */
+export const LIMIT_LINE_FROM_BOTTOM_RATIO = 0.75
+
+/** 物理パラメータ（Matter.js） */
+export const PHYSICS = {
+  /** 重力 y（Matter.js の scale 付き。1 が標準） */
+  gravityY: 1.2,
+  /** 摩擦（動・静）。高めにして滑って暴れるのを防ぐ */
+  friction: 0.6,
+  frictionStatic: 0.8,
+  /** 反発（跳ね返り）。低めて吹き飛びを防ぐ */
+  restitution: 0.05,
+  /** 空気の抵抗。速度を穏やかにする */
+  frictionAir: 0.02,
+  /** 密度。大きいほど重く、積み上がりが安定する */
+  density: 0.002,
+  /** 速度の上限（ゲーム内単位/秒）。これを超えないよう毎フレームクランプする */
+  maxSpeed: 22,
+  /** 角速度の上限（ラジアン/秒） */
+  maxAngularSpeed: 0.35,
+  /** 壁・床の厚さ（箱の外側に置く） */
+  wallThickness: 20,
+  /** 物理ステップの時間（ミリ秒）。固定して安定させる */
+  timeStepMs: 1000 / 60,
+} as const
