@@ -11,6 +11,9 @@ const IMAGE_PATHS: Record<string, string[]> = {
   snake: ['/animals/snake-1.png', '/animals/snake-2.png'],
   hawk: ['/animals/hawk-1.png', '/animals/hawk-2.png', '/animals/hawk-3.png'],
   'golden-hawk': ['/animals/golden-hawk.png'],
+  'golden-mantis': ['/animals/golden-mantis-1.png'],
+  'golden-lizard': ['/animals/golden-lizard-1.png'],
+  'golden-snake': ['/animals/golden-snake-1.png'],
 }
 
 /** 読み込まれた絵を保持するマップ */
