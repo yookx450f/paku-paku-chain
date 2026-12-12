@@ -124,10 +124,15 @@ export function getAnimalImage(
   const key = nameMap[speciesName]
   if (!key) return null
 
-  // 金色の動物の場合、golden-プレフィックスを追加
+  // 金色の動物の場合、golden-プレフィックスの絵があればそれを使う。
+  // 金色の絵がまだ無い動物は、通常の絵を返す（呼び出し側で金色の色味を重ねる）。
   let imageKey = key
   if (isGolden && key !== 'golden-hawk') {
-    imageKey = `golden-${key}`
+    const goldenKey = `golden-${key}`
+    const goldenImages = loadedImages.get(goldenKey)
+    if (goldenImages && goldenImages.length > 0) {
+      imageKey = goldenKey
+    }
   }
 
   const images = loadedImages.get(imageKey)
@@ -138,7 +143,7 @@ export function getAnimalImage(
     return images[0]
   }
 
-  // 金色の動物は1枚だけ
+  // 金色の絵がある場合は1枚だけ
   if (imageKey.startsWith('golden-')) {
     return images[0]
   }

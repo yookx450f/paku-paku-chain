@@ -67,12 +67,39 @@ describe('金色：どの動物も最大段階で食べると金色になる', (
     expect(result.turnedGolden).toBe(false)
   })
 
-  it('金色の動物は食べられない（金の鷹だけは食われない）', () => {
+  it('金色の動物は一段上の動物に食われる（金の鷹以外は食われる）', () => {
+    // 食べる側（タカ、5段階）と獲物（金色のヘビ、4段階）のテスト用 AnimalBody を作成
+    const hawk = SPECIES.find((s) => s.tier === 5)! // タカ
+    const snake = SPECIES.find((s) => s.tier === 4)! // ヘビ
+    const goldenSnake = createAnimalState(snake)
+    goldenSnake.isGolden = true
+
+    const predator: AnimalBody = {
+      body: { position: { x: 0, y: 0 } } as Matter.Body,
+      radius: 14.5,
+      color: hawk.color,
+      name: hawk.name,
+      state: createAnimalState(hawk),
+    }
+    const prey: AnimalBody = {
+      body: { position: { x: 10, y: 0 } } as Matter.Body,
+      radius: 14.5,
+      color: '#ffd700',
+      name: '金のヘビ',
+      state: goldenSnake,
+    }
+
+    // 金色の動物（金の鷹以外）は獲物として見つかる
+    const result = findNearestPrey(predator, [prey])
+    expect(result).toBe(prey)
+  })
+
+  it('金の鷹だけは食われない', () => {
     const hawk = SPECIES.find((s) => s.tier === 5)! // タカ
     const goldenHawk = createAnimalState(hawk)
     goldenHawk.isGolden = true
 
-    // 食べる側（タカ）と獲物（金色のタカ）のテスト用 AnimalBody を作成
+    // 食べる側（タカ）と獲物（金の鷹）のテスト用 AnimalBody を作成
     const predator: AnimalBody = {
       body: { position: { x: 0, y: 0 } } as Matter.Body,
       radius: 14.5,
@@ -88,7 +115,7 @@ describe('金色：どの動物も最大段階で食べると金色になる', (
       state: goldenHawk,
     }
 
-    // 金色の動物は獲物として見つからない
+    // 金の鷹は獲物として見つからない
     const result = findNearestPrey(predator, [prey])
     expect(result).toBeNull()
   })

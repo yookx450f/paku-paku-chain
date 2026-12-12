@@ -146,6 +146,16 @@ export function render(
       ctx.translate(x, y)
       ctx.rotate(mouthAngle)
       ctx.drawImage(img, -a.radius, -a.radius, size, size)
+      // 金色の絵がまだ無い動物は、通常の絵に金色の色味を重ねる
+      // （金の鷹は golden-hawk.png がそのまま金色なので重ねない）
+      if (a.state.isGolden && a.name !== '金の鷹') {
+        ctx.globalCompositeOperation = 'source-atop'
+        ctx.fillStyle = GOLDEN.COLOR
+        ctx.globalAlpha = 0.55
+        ctx.fillRect(-a.radius, -a.radius, size, size)
+        ctx.globalAlpha = 1
+        ctx.globalCompositeOperation = 'source-over'
+      }
       ctx.restore()
     } else {
       // 絵が読み込めていない場合は色付きの丸で代替表示
@@ -177,12 +187,14 @@ export function render(
       ctx.fillStyle = '#1e2430'
       ctx.fill()
 
-      // 名前ラベル（絵が無い場合のみ表示）
-      ctx.fillStyle = '#ffffff'
-      ctx.font = `${Math.max(3, a.radius * 0.7)}px sans-serif`
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      ctx.fillText(a.name, x, y)
+      // 名前ラベル（絵が無い場合のみ表示。金色の動物は名前の文字も出さない）
+      if (!a.state.isGolden) {
+        ctx.fillStyle = '#ffffff'
+        ctx.font = `${Math.max(3, a.radius * 0.7)}px sans-serif`
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillText(a.name, x, y)
+      }
     }
 
     // 消化中のZzz表示（3枚目の絵が無い動物の場合）

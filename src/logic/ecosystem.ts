@@ -151,13 +151,17 @@ export function areTouching(a: AnimalBody, b: AnimalBody): boolean {
 /**
  * 食べる側が食べられる獲物を探す。
  * 触れている獲物が複数いる場合、最も近い1匹を返す。
- * 金色の動物は食べる側にも獲物にもならない（金の鷹だけは食われない）。
+ *
+ * 金色の動物の扱い（2026-12-12 修正）：
+ * - 金色の動物は「食べる側」にならない（食べるのは止める）。
+ * - 金色の動物も「獲物」になる。ただし金の鷹だけは食われない。
+ *
  * @param predator 食べる側の動物
- * * @param preyList 獲物の候補リスト
+ * @param preyList 獲物の候補リスト
  * @returns 食べるべき獲物（見つからなければ null）
  */
 export function findNearestPrey(predator: AnimalBody, preyList: AnimalBody[]): AnimalBody | null {
-  // 金色の動物は食べる側にも獲物にもならない
+  // 金色の動物は食べる側にならない（食べるのは止める）
   if (predator.state.isGolden) return null
 
   let nearest: AnimalBody | null = null
@@ -167,8 +171,8 @@ export function findNearestPrey(predator: AnimalBody, preyList: AnimalBody[]): A
     // 同じ動物は食べない
     if (predator.body === prey.body) continue
 
-    // 金色の動物は食べられない（金の鷹だけは食われない）
-    if (prey.state.isGolden) continue
+    // 金の鷹だけは食われない（他の金色の動物は食われる）
+    if (prey.name === '金の鷹') continue
 
     // 食べられる関係かチェック
     if (!canEat(predator.state.species.tier, prey.state.species.tier)) continue

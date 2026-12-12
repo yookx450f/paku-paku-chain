@@ -5,20 +5,20 @@ import { DIFFICULTY_LEVELS } from '../difficulty'
 describe('AC-04: 救済ルール', () => {
   it('6匹以上いて食べる側が0匹なら、次は食べる側になる', () => {
     // ハエが6匹、カマキリが0匹 → 次はカマキリ
-    const tiers = [1, 1, 1, 1, 1, 1]
-    expect(findRescue(tiers, DIFFICULTY_LEVELS[0])).toBe(2)
+    const entries = [1, 1, 1, 1, 1, 1].map((tier) => ({ tier, isGolden: false }))
+    expect(findRescue(entries, DIFFICULTY_LEVELS[0])).toBe(2)
   })
 
   it('5匹では救済が働かない', () => {
     // ハエが5匹、カマキリが0匹 → 救済なし
-    const tiers = [1, 1, 1, 1, 1]
-    expect(findRescue(tiers, DIFFICULTY_LEVELS[0])).toBeNull()
+    const entries = [1, 1, 1, 1, 1].map((tier) => ({ tier, isGolden: false }))
+    expect(findRescue(entries, DIFFICULTY_LEVELS[0])).toBeNull()
   })
 
   it('食べる側が1匹いれば救済が働かない', () => {
     // ハエが6匹、カマキリが1匹 → 救済なし
-    const tiers = [1, 1, 1, 1, 1, 1, 2]
-    expect(findRescue(tiers, DIFFICULTY_LEVELS[0])).toBeNull()
+    const entries = [1, 1, 1, 1, 1, 1, 2].map((tier) => ({ tier, isGolden: false }))
+    expect(findRescue(entries, DIFFICULTY_LEVELS[0])).toBeNull()
   })
 
   it('複数対象がある場合は下の段階（小さい動物側）を優先する', () => {
@@ -30,38 +30,70 @@ describe('AC-04: 救済ルール', () => {
     // 矛盾しない状態を作る必要がある。
     // 以下は「ハエが6匹・カマキリ0匹」のみのケース（カマキリが6匹いると
     // ハエを食べる側が0匹という条件を満たさなくなる）
-    const tiers = [1, 1, 1, 1, 1, 1]
-    expect(findRescue(tiers, DIFFICULTY_LEVELS[0])).toBe(2)
+    const entries = [1, 1, 1, 1, 1, 1].map((tier) => ({ tier, isGolden: false }))
+    expect(findRescue(entries, DIFFICULTY_LEVELS[0])).toBe(2)
     
     // より明確なテスト：ハエが6匹・カマキリ0匹、トカゲが6匹・ヘビ0匹
     // → 下の段階（ハエ→カマキリ）を優先
-    const tiers2 = [1, 1, 1, 1, 1, 1, 3, 3, 3, 3, 3, 3]
-    expect(findRescue(tiers2, DIFFICULTY_LEVELS[0])).toBe(2)
+    const entries2 = [1, 1, 1, 1, 1, 1, 3, 3, 3, 3, 3, 3].map((tier) => ({ tier, isGolden: false }))
+    expect(findRescue(entries2, DIFFICULTY_LEVELS[0])).toBe(2)
   })
 
   it('タカには食べる側がいないので救済の対象外', () => {
     // タカが6匹 → 救済なし（タカを食べる側はいない）
-    const tiers = [5, 5, 5, 5, 5, 5]
-    expect(findRescue(tiers, DIFFICULTY_LEVELS[0])).toBeNull()
+    const entries = [5, 5, 5, 5, 5, 5].map((tier) => ({ tier, isGolden: false }))
+    expect(findRescue(entries, DIFFICULTY_LEVELS[0])).toBeNull()
   })
 
   it('ヘビが6匹以上いてタカが0匹なら、次はタカ', () => {
-    const tiers = [4, 4, 4, 4, 4, 4]
-    expect(findRescue(tiers, DIFFICULTY_LEVELS[0])).toBe(5)
+    const entries = [4, 4, 4, 4, 4, 4].map((tier) => ({ tier, isGolden: false }))
+    expect(findRescue(entries, DIFFICULTY_LEVELS[0])).toBe(5)
+  })
+
+  it('金色の動物は数えない（金色でない動物だけで数える）', () => {
+    // ハエが6匹＋金色のハエ2匹
+    // 金色の動物は数えないので、ハエは6匹として数える
+    // カマキリ（食べる側）が0匹なら救済が働く
+    const entries = [
+      { tier: 1, isGolden: false },
+      { tier: 1, isGolden: false },
+      { tier: 1, isGolden: false },
+      { tier: 1, isGolden: false },
+      { tier: 1, isGolden: false },
+      { tier: 1, isGolden: false },
+      { tier: 1, isGolden: true },
+      { tier: 1, isGolden: true },
+    ]
+    expect(findRescue(entries, DIFFICULTY_LEVELS[0])).toBe(2)
+  })
+
+  it('金色のハエが6匹以上でも、金色でない動物が6匹いなければ救済が働かない', () => {
+    // 金色のハエが6匹、カマキリが0匹
+    // 金色の動物は数えないので、ハエは0匹として数える
+    // → 救済の対象にならない（ハエが6匹いない扱い）
+    const entries = [
+      { tier: 1, isGolden: true },
+      { tier: 1, isGolden: true },
+      { tier: 1, isGolden: true },
+      { tier: 1, isGolden: true },
+      { tier: 1, isGolden: true },
+      { tier: 1, isGolden: true },
+    ]
+    expect(findRescue(entries, DIFFICULTY_LEVELS[0])).toBeNull()
   })
 
   it('pickNextSpecies は救済が働けば抽選せず食べる側を返す', () => {
-    const tiers = [1, 1, 1, 1, 1, 1]
+    const entries = [1, 1, 1, 1, 1, 1].map((tier) => ({ tier, isGolden: false }))
     // 乱数を渡しても救済が優先される
-    const result = pickNextSpecies(tiers, DIFFICULTY_LEVELS[0], () => 0.99)
+    const result = pickNextSpecies(entries, DIFFICULTY_LEVELS[0], () => 0.99)
     expect(result.rescued).toBe(true)
     expect(result.species.tier).toBe(2)
   })
 
   it('pickNextSpecies は救済が働かなければ抽選する', () => {
-    const tiers: number[] = []
+    const entries: { tier: number; isGolden: boolean }[] = []
     // 乱数 0.0 → ハエ（40%）
-    const result = pickNextSpecies(tiers, DIFFICULTY_LEVELS[0], () => 0.0)
+    const result = pickNextSpecies(entries, DIFFICULTY_LEVELS[0], () => 0.0)
     expect(result.rescued).toBe(false)
     expect(result.species.tier).toBe(1)
   })

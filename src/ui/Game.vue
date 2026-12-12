@@ -152,9 +152,9 @@ function drop() {
   // 終了判定の更新（落とした時刻を記録）
   gameOverState.value = afterDropGameOver(gameOverState.value, now)
   
-  // 次の動物を決める（救済ルールを適用）
-  const tiers = animals.map((a) => a.state.species.tier)
-  const result = pickNextSpecies(tiers, currentDifficulty.value, Math.random)
+  // 次の動物を決める（救済ルールを適用。金色の動物は「食べる側」に数えない）
+  const entries = animals.map((a) => ({ tier: a.state.species.tier, isGolden: a.state.isGolden }))
+  const result = pickNextSpecies(entries, currentDifficulty.value, Math.random)
   nextSpecies.value = result.species
   
   // 効果音：落とす

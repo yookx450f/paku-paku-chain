@@ -23,12 +23,20 @@ export function countByTier(tiers: number[]): Map<number, number> {
  *   次の出現は食べる側の動物にする。
  * - 対象が複数ある場合は、食物連鎖の下の段階（小さい動物側）を優先する。
  * - タカ（5段階）には食べる側がいないので救済の対象外。
+ * - 金色の動物は「食べる側」に数えない（金色でない動物だけで数える）。
+ *   金色の動物は食べる側にならないため、救済の判定にも含めない。
  *
- * @param tiers 盤面上の動物の段階の配列
+ * @param entries 盤面上の動物（段階と金色かどうか）
  * @returns 救済が働くなら食べる側の段階（2〜5）、働かなければ null
  */
-export function findRescue(tiers: number[], difficulty: DifficultyLevel): number | null {
-  const counts = countByTier(tiers)
+export function findRescue(
+  entries: { tier: number; isGolden: boolean }[],
+  difficulty: DifficultyLevel,
+): number | null {
+  // 金色でない動物だけを数える（金色の動物は数えない）
+  const counts = countByTier(
+    entries.filter((e) => !e.isGolden).map((e) => e.tier),
+  )
   // 下の段階（小さい動物側）から順にチェックする（優先順位）
   for (const species of SPECIES) {
     // タカ（5段階）は食べる側がいないので救済の対象外
@@ -74,11 +82,11 @@ export function pickSpecies(random: () => number = Math.random, difficulty: Diff
  * @returns { species, rescued } 選ばれた種類と、救済で決まったか
  */
 export function pickNextSpecies(
-  tiers: number[],
+  entries: { tier: number; isGolden: boolean }[],
   difficulty: DifficultyLevel,
   random: () => number = Math.random,
 ): { species: SpeciesDef; rescued: boolean } {
-  const rescueTier = findRescue(tiers, difficulty)
+  const rescueTier = findRescue(entries, difficulty)
   if (rescueTier !== null) {
     const species = SPECIES.find((s) => s.tier === rescueTier)!
     return { species, rescued: true }
