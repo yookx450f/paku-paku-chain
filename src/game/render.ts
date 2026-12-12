@@ -1,6 +1,7 @@
 import type Matter from 'matter-js'
 import { BOX_WIDTH, BOX_HEIGHT, LIMIT_LINE_FROM_BOTTOM_RATIO } from './constants'
 import type { AnimalBody } from './physics'
+import { getAnimalImage, getImageCount } from './images'
 
 /**
  * 星エフェクト（巣立ち・食べられた表現）。
@@ -58,6 +59,7 @@ export function render(
   isBlinking: boolean = false,
   starEffects: StarEffect[] = [],
   now: number = 0,
+  frameCount: number = 0,
 ) {
   const w = ctx.canvas.width
   const h = ctx.canvas.height
@@ -113,35 +115,53 @@ export function render(
     indicatorByPrey.set(ind.prey.body, ind)
   }
 
-  // 動物（色付きの丸＋口の印＋名前ラベル＋Zzz表示）
+  // 動物（絵または色付きの丸＋名前ラベル＋Zzz表示）
   for (const a of animals) {
     const { x, y } = a.body.position
-    ctx.beginPath()
-    ctx.arc(x, y, a.radius, 0, Math.PI * 2)
-    ctx.fillStyle = a.color
-    ctx.fill()
-    ctx.strokeStyle = 'rgba(0,0,0,0.35)'
-    ctx.lineWidth = 0.8
-    ctx.stroke()
+    
+    // 絵を取得（食べている最中かどうかを判定）
+    const isEating = eatingIndicators.some(ind => ind.predator.body === a.body)
+    const img = getAnimalImage(a.name, a.state.isDigesting, isEating, frameCount)
+    
+    if (img) {
+      // 絵を表示（円の直径に合わせて表示、口の向きで回転）
+      const size = a.radius * 2
+      const mouthAngle = a.state.mouthAngle
+      
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(mouthAngle)
+      ctx.drawImage(img, -a.radius, -a.radius, size, size)
+      ctx.restore()
+    } else {
+      // 絵が読み込めていない場合は色付きの丸で代替表示
+      ctx.beginPath()
+      ctx.arc(x, y, a.radius, 0, Math.PI * 2)
+      ctx.fillStyle = a.color
+      ctx.fill()
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)'
+      ctx.lineWidth = 0.8
+      ctx.stroke()
 
-    // 口（丸の右端の三角。口向き mouthAngle の方向を向く）
-    const mouthAngle = a.state.mouthAngle
-    const mx = x + Math.cos(mouthAngle) * a.radius
-    const my = y + Math.sin(mouthAngle) * a.radius
-    const mouthSize = Math.max(1.2, a.radius * 0.3)
-    ctx.beginPath()
-    ctx.moveTo(mx, my)
-    ctx.lineTo(
-      mx + Math.cos(mouthAngle + 2.4) * mouthSize,
-      my + Math.sin(mouthAngle + 2.4) * mouthSize,
-    )
-    ctx.lineTo(
-      mx + Math.cos(mouthAngle - 2.4) * mouthSize,
-      my + Math.sin(mouthAngle - 2.4) * mouthSize,
-    )
-    ctx.closePath()
-    ctx.fillStyle = '#1e2430'
-    ctx.fill()
+      // 口（丸の右端の三角。口向き mouthAngle の方向を向く）
+      const mouthAngle = a.state.mouthAngle
+      const mx = x + Math.cos(mouthAngle) * a.radius
+      const my = y + Math.sin(mouthAngle) * a.radius
+      const mouthSize = Math.max(1.2, a.radius * 0.3)
+      ctx.beginPath()
+      ctx.moveTo(mx, my)
+      ctx.lineTo(
+        mx + Math.cos(mouthAngle + 2.4) * mouthSize,
+        my + Math.sin(mouthAngle + 2.4) * mouthSize,
+      )
+      ctx.lineTo(
+        mx + Math.cos(mouthAngle - 2.4) * mouthSize,
+        my + Math.sin(mouthAngle - 2.4) * mouthSize,
+      )
+      ctx.closePath()
+      ctx.fillStyle = '#1e2430'
+      ctx.fill()
+    }
 
     // 名前ラベル
     ctx.fillStyle = '#ffffff'
@@ -150,14 +170,17 @@ export function render(
     ctx.textBaseline = 'middle'
     ctx.fillText(a.name, x, y)
 
-    // 消化中のZzz表示
+    // 消化中のZzz表示（3枚目の絵が無い動物の場合）
     if (a.state.isDigesting) {
-      const zzzY = y - a.radius - 6
-      ctx.fillStyle = '#ffffff'
-      ctx.font = `${Math.max(2, a.radius * 0.6)}px sans-serif`
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      ctx.fillText('Zzz', x, zzzY)
+      const imageCount = getImageCount(a.name)
+      if (imageCount < 3) {
+        const zzzY = y - a.radius - 6
+        ctx.fillStyle = '#ffffff'
+        ctx.font = `${Math.max(2, a.radius * 0.6)}px sans-serif`
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillText('Zzz', x, zzzY)
+      }
     }
 
     // 食べようとしている獲物の表示（破線＋吹き出し）

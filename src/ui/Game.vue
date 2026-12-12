@@ -47,6 +47,7 @@ import {
   loadSoundSetting,
   disposeAudio,
 } from '../game/sound'
+import { loadAllImages, getAnimalImage } from '../game/images'
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 
@@ -64,10 +65,12 @@ let offsetY = 0
 let hudHeight = 53
 let escapedBodiesCount = 0
 let gameStartTime = 0
+let frameCount = 0
 const currentDifficulty = ref<DifficultyLevel>(DIFFICULTY_LEVELS[0])
 const showLevelUp = ref(false)
 const levelUpMessage = ref('')
 const soundEnabled = ref(isSoundEnabled())
+const imagesLoaded = ref(false)
 
 /** ストックの状態 */
 const stock = ref<StockState>(createStockState())
@@ -181,6 +184,7 @@ function restart() {
   levelUpMessage.value = ''
   nextSpecies.value = pickNextSpecies([], DIFFICULTY_LEVELS[0], Math.random).species
   engine = createWorld().engine
+  frameCount = 0
 }
 
 function handleStockClick() {
@@ -226,6 +230,7 @@ function loop(time: number) {
   if (dt > 100) dt = 100 // タブ復帰時などに急激に進まないようにする
 
   const now = performance.now()
+  frameCount++
   
   // 難易度段階の更新
   const elapsedSeconds = (now - gameStartTime) / 1000
@@ -449,14 +454,19 @@ function loop(time: number) {
       isBlinking.value,
       starEffects,
       now,
+      frameCount,
     )
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   // 音の設定を読み込む
   loadSoundSetting()
   soundEnabled.value = isSoundEnabled()
+  
+  // 絵を読み込む（ゲーム開始前）
+  await loadAllImages()
+  imagesLoaded.value = true
   
   engine = createWorld().engine
   gameStartTime = performance.now()
@@ -482,12 +492,24 @@ onBeforeUnmount(() => {
     <div class="hud">
       <div class="next">
         <span class="next-label">Next</span>
-        <span class="next-dot" :style="{ background: nextSpecies.color }"></span>
+        <img
+          v-if="getAnimalImage(nextSpecies.name, false, false, frameCount)"
+          :src="getAnimalImage(nextSpecies.name, false, false, frameCount)?.src"
+          class="next-image"
+          :alt="nextSpecies.name"
+        />
+        <span v-else class="next-dot" :style="{ background: nextSpecies.color }"></span>
         <span class="next-name">{{ nextSpecies.name }}</span>
       </div>
       <div class="stock">
         <span class="stock-label">ストック</span>
-        <span v-if="stock.stored" class="stock-dot" :style="{ background: stock.stored.color }"></span>
+        <img
+          v-if="stock.stored && getAnimalImage(stock.stored.name, false, false, frameCount)"
+          :src="getAnimalImage(stock.stored.name, false, false, frameCount)?.src"
+          class="stock-image"
+          :alt="stock.stored.name"
+        />
+        <span v-else-if="stock.stored" class="stock-dot" :style="{ background: stock.stored.color }"></span>
         <span v-else class="stock-empty">空</span>
         <button
           class="stock-btn"
@@ -567,6 +589,12 @@ onBeforeUnmount(() => {
   font-size: 14px;
 }
 
+.next-image {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
 .next-dot {
   width: 16px;
   height: 16px;
@@ -580,6 +608,12 @@ onBeforeUnmount(() => {
   gap: 8px;
   color: #e0e6ef;
   font-size: 14px;
+}
+
+.stock-image {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
 }
 
 .stock-dot {
