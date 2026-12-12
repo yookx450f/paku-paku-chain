@@ -1,0 +1,85 @@
+import { SPECIES, T3, type SpeciesDef } from '../game/constants'
+
+/**
+ * 盤面上の動物の数を数える（種類ごとの匹数）。
+ * @param tiers 盤面上の動物の段階の配列
+ * @returns 段階 → 匹数の Map
+ */
+export function countByTier(tiers: number[]): Map<number, number> {
+  const counts = new Map<number, number>()
+  for (const tier of tiers) {
+    counts.set(tier, (counts.get(tier) ?? 0) + 1)
+  }
+  return counts
+}
+
+/**
+ * 救済ルール：次の出現は抽選せず食べる側の動物にするべきか、
+ * すべきなら食べる側の段階を返す。
+ *
+ * ルール：
+ * - ある種類が RESCUE_THRESHOLD 匹以上いて、それを食べる側が0匹なら、
+ *   次の出現は食べる側の動物にする。
+ * - 対象が複数ある場合は、食物連鎖の下の段階（小さい動物側）を優先する。
+ * - タカ（5段階）には食べる側がいないので救済の対象外。
+ *
+ * @param tiers 盤面上の動物の段階の配列
+ * @returns 救済が働くなら食べる側の段階（2〜5）、働かなければ null
+ */
+export function findRescue(tiers: number[]): number | null {
+  const counts = countByTier(tiers)
+  // 下の段階（小さい動物側）から順にチェックする（優先順位）
+  for (const species of SPECIES) {
+    // タカ（5段階）は食べる側がいないので救済の対象外
+    if (species.tier >= SPECIES.length) continue
+    const count = counts.get(species.tier) ?? 0
+    if (count < T3.RESCUE_THRESHOLD) continue
+    // それを食べる側（1つ上の段階）の匹数
+    const predatorCount = counts.get(species.tier + 1) ?? 0
+    if (predatorCount === 0) {
+      return species.tier + 1
+    }
+  }
+  return null
+}
+
+/**
+ * 出現抽選：出現率の重み付きランダムで1種類を選ぶ。
+ * 純粋関数（乱数を渡してテストできるようにする）。
+ *
+ * @param random 0以上1未満の乱数を返す関数
+ * @returns 選ばれた種類
+ */
+export function pickSpecies(random: () => number = Math.random): SpeciesDef {
+  const total = SPECIES.reduce((sum, s) => sum + s.rate, 0)
+  let r = random() * total
+  for (const s of SPECIES) {
+    r -= s.rate
+    if (r < 0) return s
+  }
+  // 浮動小数の端数対策で最後の種類を返す
+  return SPECIES[SPECIES.length - 1]
+}
+
+/**
+ * 次の動物を決める（救済ルールを適用）。
+ *
+ * ルール：
+ * - 救済が働くなら、抽選せず食べる側の動物にする。
+ * - 救済が働かなければ、出現率で抽選する。
+ *
+ * @param tiers 盤面上の動物の段階の配列
+ * @param random 0以上1未満の乱数を返す関数
+ * @returns { species, rescued } 選ばれた種類と、救済で決まったか
+ */
+export function pickNextSpecies(
+  tiers: number[],
+  random: () => number = Math.random,
+): { species: SpeciesDef; rescued: boolean } {
+  const rescueTier = findRescue(tiers)
+  if (rescueTier !== null) {
+    const species = SPECIES.find((s) => s.tier === rescueTier)!
+    return { species, rescued: true }
+  }
+  return { species: pickSpecies(random), rescued: false }
+}

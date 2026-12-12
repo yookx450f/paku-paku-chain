@@ -54,6 +54,24 @@ export const EAT_CONTACT_SECONDS = 0.3
 /** 上限の線：箱の高さに対する割合。下から測る（0.75 = 下から75%、上から25%）。 */
 export const LIMIT_LINE_FROM_BOTTOM_RATIO = 0.75
 
+/** T3 で使う数値（出現・救済・ストック・点数・コンボ・終了判定） */
+export const T3 = {
+  /** 救済ルール：この匹数以上の種類が盤面にいたら救済の対象 */
+  RESCUE_THRESHOLD: 6,
+  /** 食べた点数：獲物の種類ごとの基本点（ハエ／カマキリ／トカゲ／ヘビ） */
+  EAT_SCORE: [10, 30, 60, 100],
+  /** 育ったときのボーナス：食べる側の種類ごとの点数（ハエ〜タカ） */
+  GROW_BONUS: [50, 100, 200, 400, 800],
+  /** コンボ：前回食べてからこの秒数以内に次を食べるとコンボ数が増える */
+  COMBO_WINDOW_SEC: 3,
+  /** コンボ倍率の上限（2コンボで2倍、それ以上は2倍で頭打ち） */
+  COMBO_MAX_MULTIPLIER: 2,
+  /** 終了判定：上限の線を超えた状態がこの秒数続いたら終了 */
+  GAME_OVER_SECONDS: 2,
+  /** 終了判定：落とした直後この秒数間は判定しない */
+  GAME_OVER_GRACE_SEC: 1,
+} as const
+
 /** 物理パラメータ（Matter.js） */
 export const PHYSICS = {
   /** 重力 y（Matter.js の scale 付き。1 が標準） */

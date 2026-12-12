@@ -3,6 +3,33 @@ import { BOX_WIDTH, BOX_HEIGHT, LIMIT_LINE_FROM_BOTTOM_RATIO } from './constants
 import type { AnimalBody } from './physics'
 
 /**
+ * 星エフェクト（巣立ち・食べられた表現）。
+ * 動物が物理の対象から外されたあと、星になってふらふら
+ * 上に浮き上がってから消える演出の状態。
+ */
+export interface StarEffect {
+  /** 星の初期位置（ゲーム内単位） */
+  x: number
+  y: number
+  /** 星の半径（当初の動物の半径） */
+  radius: number
+  /** 星の色（当初の動物の色） */
+  color: string
+  /** 浮き上がりの速さ（ゲーム内単位/秒） */
+  riseSpeed: number
+  /** 横に揺れる速さ（ゲーム内単位/秒） */
+  swaySpeed: number
+  /** 揺れ方用の位相（0〜2π） */
+  phase: number
+  /** 開始時刻（ms、performance.now() ベース） */
+  startTime: number
+  /** 存活時間（ms）。この時間たつと消える */
+  durationMs: number
+  /** 表示する点数ラベル（例：「+1600」。なければ null） */
+  scoreLabel: string | null
+}
+
+/**
  * 食べようとしている獲物の表示情報。
  * 0.2秒の接触計測中に「今、誰を食べようとしているか」を示す。
  */
@@ -32,6 +59,9 @@ export function render(
   offsetX: number,
   offsetY: number,
   eatingIndicators: EatingIndicator[] = [],
+  isBlinking: boolean = false,
+  starEffects: StarEffect[] = [],
+  now: number = 0,
 ) {
   const w = ctx.canvas.width
   const h = ctx.canvas.height
@@ -61,10 +91,18 @@ export function render(
   ctx.lineTo(BOX_WIDTH, 0)
   ctx.stroke()
 
-  // 上限の線（T1 では表示のみ、終了判定は実装しない）
+  // 上限の線
   // 下から75%の位置 = 上から25%の位置
   const limitY = BOX_HEIGHT * (1 - LIMIT_LINE_FROM_BOTTOM_RATIO)
-  ctx.strokeStyle = '#ff5d5d'
+  // 点滅させるか（終了が近づいたら赤く点滅）
+  if (isBlinking) {
+    // 点滅：透明度を時間で変化させる（簡易的に0.5秒周期）
+    const blinkPhase = (Date.now() % 1000) / 1000
+    const alpha = 0.3 + 0.7 * Math.abs(Math.sin(blinkPhase * Math.PI * 2))
+    ctx.strokeStyle = `rgba(255, 93, 93, ${alpha})`
+  } else {
+    ctx.strokeStyle = '#ff5d5d'
+  }
   ctx.lineWidth = 1.5
   ctx.setLineDash([4, 3])
   ctx.beginPath()
@@ -112,6 +150,11 @@ export function render(
     if (ind) {
       drawEatingIndicator(ctx, ind)
     }
+  }
+
+  // 星エフェクト（巣立ち・食べられた表現）
+  for (const fx of starEffects) {
+    drawStarEffect(ctx, fx, now)
   }
 
   // 落下位置のガイド線
@@ -215,4 +258,64 @@ function drawEatingIndicator(ctx: CanvasRenderingContext2D, ind: EatingIndicator
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText(bubbleText, px, by + bh / 2)
+}
+
+/**
+ * 星エフェクトを描く。
+ *
+ * 動き：開始位置からふらふら揺れながら上へ浮き上がる。
+ * 進行度（0→1）に応じて透明度を下げ、最後は消える。
+ * 点数ラベル（例：「+1600」）があれば、星の真上に小さく表示して
+ * 一緒に浮き上がらせる。
+ *
+ * @param ctx キャンバス
+ * @param fx 星エフェクトの状態
+ * @param now 現在の時刻（ms、performance.now() ベース）
+ */
+function drawStarEffect(ctx: CanvasRenderingContext2D, fx: StarEffect, now: number) {
+  const elapsed = now - fx.startTime
+  const progress = Math.min(1, elapsed / fx.durationMs)
+
+  // 位置：浮き上がり＋横に揺れる
+  const rise = fx.riseSpeed * (elapsed / 1000)
+  const sway = Math.sin(elapsed / 1000 * fx.swaySpeed + fx.phase) * 2.5
+  const x = fx.x + sway
+  const y = fx.y - rise
+
+  // 透明度：後半でフェードアウト
+  const alpha = progress < 0.6 ? 1 : 1 - (progress - 0.6) / 0.4
+
+  ctx.save()
+  ctx.globalAlpha = alpha
+
+  // 星の形（5つの角）
+  const outerR = fx.radius * 0.9
+  const innerR = outerR * 0.45
+  const spikes = 5
+  ctx.beginPath()
+  for (let i = 0; i < spikes * 2; i++) {
+    const r = i % 2 === 0 ? outerR : innerR
+    const angle = (Math.PI / spikes) * i - Math.PI / 2
+    const px = x + Math.cos(angle) * r
+    const py = y + Math.sin(angle) * r
+    if (i === 0) ctx.moveTo(px, py)
+    else ctx.lineTo(px, py)
+  }
+  ctx.closePath()
+  ctx.fillStyle = fx.color
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)'
+  ctx.lineWidth = 0.6
+  ctx.stroke()
+
+  // 点数ラベル（星の上に小さく表示）
+  if (fx.scoreLabel) {
+    ctx.fillStyle = '#ffd166'
+    ctx.font = `${Math.max(3, fx.radius * 0.55)}px sans-serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(fx.scoreLabel, x, y - outerR - 3)
+  }
+
+  ctx.restore()
 }

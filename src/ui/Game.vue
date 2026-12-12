@@ -9,7 +9,7 @@ import {
   PHYSICS,
   type SpeciesDef,
 } from '../game/constants'
-import { pickSpecies } from '../logic/species'
+import { pickNextSpecies } from '../logic/spawn'
 import {
   clampVelocities,
   createAnimal,
@@ -18,7 +18,7 @@ import {
   applyGrowth,
   type AnimalBody,
 } from '../game/physics'
-import { render, type EatingIndicator } from '../game/render'
+import { render, type EatingIndicator, type StarEffect } from '../game/render'
 import {
   createAnimalState,
   updateDigestion,
@@ -30,12 +30,15 @@ import {
   isContactLongEnough,
   type ContactTracker,
 } from '../logic/ecosystem'
+import { createStockState, depositOrSwap, afterDrop, type StockState } from '../logic/stock'
+import { createScoreState, recordEat, recordGrow, recordFledge, type ScoreState } from '../logic/score'
+import { createGameOverState, updateGameOver, afterDropGameOver, type GameOverState } from '../logic/gameOver'
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 
 let engine: Matter.Engine | null = null
 let animals: AnimalBody[] = []
-const nextSpecies = ref<SpeciesDef>(pickSpecies())
+const nextSpecies = ref<SpeciesDef>(pickNextSpecies([], Math.random).species)
 let guideX: number | null = null
 let cooldownUntil = 0
 let rafId = 0
@@ -47,8 +50,26 @@ let offsetY = 0
 let hudHeight = 53
 let escapedBodiesCount = 0
 
+/** ストックの状態 */
+const stock = ref<StockState>(createStockState())
+/** 点数とコンボの状態 */
+const scoreState = ref<ScoreState>(createScoreState())
+/** 終了判定の状態 */
+const gameOverState = ref<GameOverState>(createGameOverState())
+/** 終了したか */
+const isGameOver = ref(false)
+/** 点滅させるか */
+const isBlinking = ref(false)
+
 /** 食べる側ごとの接触計測（Body → 計測状態） */
 const contactTrackers = new Map<Matter.Body, ContactTracker>()
+
+/** 星エフェクト（巣立ち・食べられた表現）。物理の対象から外したあと表示し続ける。 */
+const starEffects: StarEffect[] = []
+
+/** 星エフェクトの時間（ms） */
+const FLEDGE_STAR_DURATION_MS = 1500
+const EATEN_STAR_DURATION_MS = 500
 
 /** 開発時のみ出力するログ（本番では何もしない） */
 const isDev = import.meta.env.DEV
@@ -94,12 +115,24 @@ function drop() {
   const now = performance.now()
   if (now < cooldownUntil) return
   if (guideX === null) return
+  if (isGameOver.value) return
+  
   const state = createAnimalState(nextSpecies.value)
   const a = createAnimal(guideX, nextSpecies.value.radius, nextSpecies.value.color, nextSpecies.value.name, state)
   animals.push(a)
   Matter.Composite.add(engine!.world, a.body)
   cooldownUntil = now + DROP_COOLDOWN_SEC * 1000
-  nextSpecies.value = pickSpecies()
+  
+  // ストックの更新（落としたら canSwap が true に戻る）
+  stock.value = afterDrop(stock.value)
+  
+  // 終了判定の更新（落とした時刻を記録）
+  gameOverState.value = afterDropGameOver(gameOverState.value, now)
+  
+  // 次の動物を決める（救済ルールを適用）
+  const tiers = animals.map((a) => a.state.species.tier)
+  const result = pickNextSpecies(tiers, Math.random)
+  nextSpecies.value = result.species
 }
 
 function restart() {
@@ -111,8 +144,29 @@ function restart() {
   guideX = null
   cooldownUntil = 0
   contactTrackers.clear()
-  nextSpecies.value = pickSpecies()
+  starEffects.length = 0
+  stock.value = createStockState()
+  scoreState.value = createScoreState()
+  gameOverState.value = createGameOverState()
+  isGameOver.value = false
+  isBlinking.value = false
+  nextSpecies.value = pickNextSpecies([], Math.random).species
   engine = createWorld().engine
+}
+
+function handleStockClick() {
+  if (isGameOver.value) return
+  const result = depositOrSwap(stock.value, nextSpecies.value)
+  stock.value = result.stock
+  if (result.swapped) {
+    // 入れ替えが起きたら、預けていた動物を Next にする
+    // （実際には depositOrSwap は stored を current にするだけなので、
+    // 入れ替え後の Next は呼び出し側で決める）
+    // ここでは単純に、預けていた動物と今の動物を入れ替える
+    const temp = nextSpecies.value
+    nextSpecies.value = stock.value.stored!
+    stock.value = { stored: temp, canSwap: stock.value.canSwap }
+  }
 }
 
 function onPointerDown(e: PointerEvent) {
@@ -199,27 +253,61 @@ function loop(time: number) {
     const result = processEating(predator.state, prey.state.growthStage, now)
 
     if (result.fledged) {
-      // 巣立ち：食べる側が消える
+      // 巣立ち：食べる側が星になって消える
       toRemove.push(predator)
       doomed.add(predator.body)
+      // 巣立ちボーナス
+      const fledgeResult = recordFledge(scoreState.value, predator.state.species.tier)
+      scoreState.value = fledgeResult.state
+      // 星エフェクト：1.5秒かけて浮き上がって消える。点数ラベルを添える。
+      starEffects.push({
+        x: predator.body.position.x,
+        y: predator.body.position.y,
+        radius: predator.radius,
+        color: predator.color,
+        riseSpeed: 18,
+        swaySpeed: 3,
+        phase: Math.random() * Math.PI * 2,
+        startTime: now,
+        durationMs: FLEDGE_STAR_DURATION_MS,
+        scoreLabel: `+${fledgeResult.bonus}`,
+      })
       devLog(
-        `[巣立ち] ${predator.name} が最大段階で食べ物を食べて巣立ちました（段階${oldGrowthStage}）`,
+        `[巣立ち] ${predator.name} が最大段階で食べ物を食べて巣立ちました（段階${oldGrowthStage}、ボーナス${fledgeResult.bonus}点）`,
       )
     } else {
-      // 食べた：獲物が消える
+      // 食べた：獲物が星になって消える（0.5秒の短い演出）
       toRemove.push(prey)
       doomed.add(prey.body)
+      starEffects.push({
+        x: prey.body.position.x,
+        y: prey.body.position.y,
+        radius: prey.radius,
+        color: prey.color,
+        riseSpeed: 14,
+        swaySpeed: 4,
+        phase: Math.random() * Math.PI * 2,
+        startTime: now,
+        durationMs: EATEN_STAR_DURATION_MS,
+        scoreLabel: null,
+      })
       predator.state = result.newState
       // 育ち段階が変わったら、物理ボディと描画の半径を更新
       if (predator.state.growthStage !== oldGrowthStage) {
         const newRadius = calculateRadius(predator.state.species, predator.state.growthStage)
         applyGrowth(predator, newRadius)
+        // 育ちボーナス
+        const growResult = recordGrow(scoreState.value, predator.state.species.tier)
+        scoreState.value = growResult.state
         devLog(
-          `[育った] ${predator.name} が段階${oldGrowthStage} → ${predator.state.growthStage} に育ちました（半径 ${predator.radius.toFixed(2)}）`,
+          `[育った] ${predator.name} が段階${oldGrowthStage} → ${predator.state.growthStage} に育ちました（半径 ${predator.radius.toFixed(2)}、ボーナス${growResult.bonus}点）`,
         )
       }
+      // 食べた点数（コンボ含む）
+      const eatResult = recordEat(scoreState.value, prey.state.species.tier, prey.state.growthStage, now)
+      scoreState.value = eatResult.state
       devLog(
-        `[食べた] ${predator.name} が ${prey.name} を食べました（段階${predator.state.growthStage}、消化 ${((result.newState.digestionEndTime - now) / 1000).toFixed(1)}秒）`,
+        `[食べた] ${predator.name} が ${prey.name} を食べました（段階${predator.state.growthStage}、消化 ${((result.newState.digestionEndTime - now) / 1000).toFixed(1)}秒、${eatResult.points}点）`,
       )
     }
 
@@ -237,6 +325,25 @@ function loop(time: number) {
     contactTrackers.delete(victim.body)
   }
 
+  // 終了判定を更新
+  const gameOverResult = updateGameOver(
+    gameOverState.value,
+    animals.map((a) => ({ y: a.body.position.y, droppedAt: cooldownUntil - DROP_COOLDOWN_SEC * 1000 })),
+    now,
+  )
+  gameOverState.value = gameOverResult.state
+  isBlinking.value = gameOverResult.blinking
+  if (gameOverResult.state.gameOver) {
+    isGameOver.value = true
+  }
+
+  // 星エフェクトの更新（期限切れを除去）
+  for (let i = starEffects.length - 1; i >= 0; i--) {
+    if (now - starEffects[i].startTime >= starEffects[i].durationMs) {
+      starEffects.splice(i, 1)
+    }
+  }
+
   const canvas = canvasRef.value
   const ctx = canvas?.getContext('2d')
   if (ctx && canvas) {
@@ -250,6 +357,9 @@ function loop(time: number) {
       offsetX,
       offsetY,
       indicators,
+      isBlinking.value,
+      starEffects,
+      now,
     )
   }
 }
@@ -279,6 +389,27 @@ onBeforeUnmount(() => {
         <span class="next-dot" :style="{ background: nextSpecies.color }"></span>
         <span class="next-name">{{ nextSpecies.name }}</span>
       </div>
+      <div class="stock">
+        <span class="stock-label">ストック</span>
+        <span v-if="stock.stored" class="stock-dot" :style="{ background: stock.stored.color }"></span>
+        <span v-else class="stock-empty">空</span>
+        <button
+          class="stock-btn"
+          type="button"
+          :disabled="!stock.canSwap || isGameOver"
+          @click="handleStockClick"
+        >
+          入れ替え
+        </button>
+      </div>
+      <div class="score">
+        <span class="score-label">点数</span>
+        <span class="score-value">{{ scoreState.score }}</span>
+      </div>
+      <div class="combo">
+        <span class="combo-label">コンボ</span>
+        <span class="combo-value">{{ scoreState.combo }}</span>
+      </div>
       <button class="restart" type="button" @click="restart">リスタート</button>
     </div>
     <canvas
@@ -288,6 +419,11 @@ onBeforeUnmount(() => {
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
     ></canvas>
+    <div v-if="isGameOver" class="game-over">
+      <div class="game-over-text">おしまい</div>
+      <div class="game-over-score">点数: {{ scoreState.score }}</div>
+      <button class="game-over-restart" type="button" @click="restart">もう一度あそぶ</button>
+    </div>
   </div>
 </template>
 
@@ -309,6 +445,8 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   padding: 8px 12px;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .next {
@@ -324,6 +462,64 @@ onBeforeUnmount(() => {
   height: 16px;
   border-radius: 50%;
   display: inline-block;
+}
+
+.stock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #e0e6ef;
+  font-size: 14px;
+}
+
+.stock-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.stock-empty {
+  color: #8d99ae;
+}
+
+.stock-btn {
+  background: #3d4a63;
+  color: #e0e6ef;
+  border: none;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.stock-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.score {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #e0e6ef;
+  font-size: 14px;
+}
+
+.score-value {
+  font-weight: bold;
+}
+
+.combo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #e0e6ef;
+  font-size: 14px;
+}
+
+.combo-value {
+  font-weight: bold;
 }
 
 .restart {
@@ -342,5 +538,39 @@ onBeforeUnmount(() => {
   left: 0;
   display: block;
   touch-action: none;
+}
+
+.game-over {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  background: rgba(30, 36, 48, 0.95);
+  padding: 24px;
+  border-radius: 12px;
+  text-align: center;
+  color: #e0e6ef;
+}
+
+.game-over-text {
+  font-size: 24px;
+  font-weight: bold;
+  margin-bottom: 16px;
+}
+
+.game-over-score {
+  font-size: 18px;
+  margin-bottom: 16px;
+}
+
+.game-over-restart {
+  background: #3d4a63;
+  color: #e0e6ef;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 24px;
+  font-size: 16px;
+  cursor: pointer;
 }
 </style>
