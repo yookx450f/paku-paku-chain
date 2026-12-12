@@ -11,6 +11,10 @@ const IMAGE_PATHS: Record<string, string[]> = {
   snake: ['/animals/snake-1.png', '/animals/snake-2.png'],
   hawk: ['/animals/hawk-1.png', '/animals/hawk-2.png', '/animals/hawk-3.png'],
   'golden-hawk': ['/animals/golden-hawk.png'],
+  'golden-fly': ['/animals/golden-fly-1.png'],
+  'golden-mantis': ['/animals/golden-mantis-1.png'],
+  'golden-lizard': ['/animals/golden-lizard-1.png'],
+  'golden-snake': ['/animals/golden-snake-1.png'],
 }
 
 /** 読み込まれた絵を保持するマップ */
@@ -22,9 +26,10 @@ const failedPaths: Set<string> = new Set()
 /**
  * 動物の種類から絵のパスの配列を取得する。
  * @param speciesName 動物の名前（例：'ハエ', 'カマキリ'）
+ * @param isGolden 金色かどうか
  * @returns 絵のパスの配列
  */
-export function getImagePaths(speciesName: string): string[] {
+export function getImagePaths(speciesName: string, isGolden: boolean = false): string[] {
   const nameMap: Record<string, string> = {
     'ハエ': 'fly',
     'カマキリ': 'mantis',
@@ -35,6 +40,13 @@ export function getImagePaths(speciesName: string): string[] {
   }
   const key = nameMap[speciesName]
   if (!key) return []
+  
+  // 金色の動物の場合、golden-プレフィックスを追加
+  if (isGolden && key !== 'golden-hawk') {
+    const goldenKey = `golden-${key}`
+    return IMAGE_PATHS[goldenKey] || []
+  }
+  
   return IMAGE_PATHS[key] || []
 }
 
@@ -85,11 +97,13 @@ export async function loadAllImages(): Promise<boolean> {
  * - 食べる相手へ口を回している間、または食べた瞬間：2枚目（鎌を伸ばす／口を開ける）
  * - 消化中：3枚目（目を閉じる）。3枚目が無い動物（ハエ・ヘビ）は通常の絵のまま「Zzz」を出す。
  * - 金の鷹：golden-hawk.png
+ * - 金色の動物：golden-{species}-1.png（絵が無い場合は null を返し、呼び出し側で代替表示）
  *
  * @param speciesName 動物の名前
  * @param isDigesting 消化中かどうか
  * @param isEating 食べている最中かどうか（口を回している、または食べた瞬間）
  * @param frameCount フレームカウント（ハエの羽ばたき用）
+ * @param isGolden 金色かどうか
  * @returns 表示する絵（読み込みに失敗した場合は null）
  */
 export function getAnimalImage(
@@ -97,6 +111,7 @@ export function getAnimalImage(
   isDigesting: boolean,
   isEating: boolean,
   frameCount: number = 0,
+  isGolden: boolean = false,
 ): HTMLImageElement | null {
   const nameMap: Record<string, string> = {
     'ハエ': 'fly',
@@ -109,11 +124,22 @@ export function getAnimalImage(
   const key = nameMap[speciesName]
   if (!key) return null
 
-  const images = loadedImages.get(key)
+  // 金色の動物の場合、golden-プレフィックスを追加
+  let imageKey = key
+  if (isGolden && key !== 'golden-hawk') {
+    imageKey = `golden-${key}`
+  }
+
+  const images = loadedImages.get(imageKey)
   if (!images || images.length === 0) return null
 
   // 金の鷹は1枚だけ
-  if (key === 'golden-hawk') {
+  if (imageKey === 'golden-hawk') {
+    return images[0]
+  }
+
+  // 金色の動物は1枚だけ
+  if (imageKey.startsWith('golden-')) {
     return images[0]
   }
 
@@ -139,9 +165,10 @@ export function getAnimalImage(
 /**
  * 絵が読み込まれているか確認する。
  * @param speciesName 動物の名前
+ * @param isGolden 金色かどうか
  * @returns 読み込まれていれば true
  */
-export function hasImage(speciesName: string): boolean {
+export function hasImage(speciesName: string, isGolden: boolean = false): boolean {
   const nameMap: Record<string, string> = {
     'ハエ': 'fly',
     'カマキリ': 'mantis',
@@ -152,7 +179,14 @@ export function hasImage(speciesName: string): boolean {
   }
   const key = nameMap[speciesName]
   if (!key) return false
-  const images = loadedImages.get(key)
+  
+  // 金色の動物の場合、golden-プレフィックスを追加
+  let imageKey = key
+  if (isGolden && key !== 'golden-hawk') {
+    imageKey = `golden-${key}`
+  }
+  
+  const images = loadedImages.get(imageKey)
   return images !== undefined && images.length > 0
 }
 
@@ -160,9 +194,10 @@ export function hasImage(speciesName: string): boolean {
  * 動物の種類で読み込まれている絵の枚数を返す。
  * 3枚目（目を閉じる）の有無の判定に使う。
  * @param speciesName 動物の名前
+ * @param isGolden 金色かどうか
  * @returns 読み込まれている絵の枚数（0なら絵なし）
  */
-export function getImageCount(speciesName: string): number {
+export function getImageCount(speciesName: string, isGolden: boolean = false): number {
   const nameMap: Record<string, string> = {
     'ハエ': 'fly',
     'カマキリ': 'mantis',
@@ -173,7 +208,14 @@ export function getImageCount(speciesName: string): number {
   }
   const key = nameMap[speciesName]
   if (!key) return 0
-  return loadedImages.get(key)?.length ?? 0
+  
+  // 金色の動物の場合、golden-プレフィックスを追加
+  let imageKey = key
+  if (isGolden && key !== 'golden-hawk') {
+    imageKey = `golden-${key}`
+  }
+  
+  return loadedImages.get(imageKey)?.length ?? 0
 }
 
 /**

@@ -6,7 +6,7 @@ import {
   BOX_HEIGHT,
   DROP_COOLDOWN_SEC,
   PHYSICS,
-  GOLDEN_EAGLE,
+  GOLDEN,
   type SpeciesDef,
 } from '../game/constants'
 import { pickNextSpecies } from '../logic/spawn'
@@ -31,15 +31,14 @@ import {
   isInGracePeriod,
 } from '../logic/ecosystem'
 import { createStockState, depositOrSwap, afterDrop, type StockState } from '../logic/stock'
-import { createScoreState, recordEat, recordGrow, recordFledge, recordGoldenEagle, type ScoreState } from '../logic/score'
+import { createScoreState, recordEat, recordGrow, recordGolden, goldenEatenScore, type ScoreState } from '../logic/score'
 import { createGameOverState, updateGameOver, afterDropGameOver, type GameOverState } from '../logic/gameOver'
 import { getDifficultyLevel, DIFFICULTY_LEVELS, type DifficultyLevel } from '../logic/difficulty'
 import {
   playDrop,
   playEat,
   playGrow,
-  playFledge,
-  playGoldenEagle,
+  playGolden,
   playLevelUp,
   playGameOver,
   isSoundEnabled,
@@ -82,8 +81,8 @@ const gameOverState = ref<GameOverState>(createGameOverState())
 const isGameOver = ref(false)
 /** 点滅させるか */
 const isBlinking = ref(false)
-/** 金の鷹の数 */
-const goldenEagleCount = ref(0)
+/** 金色の動物の数 */
+const goldenCount = ref(0)
 
 /** 食べる側ごとの口向き（Body → 口向き状態） */
 const mouthFacings = new Map<Matter.Body, { angle: number }>()
@@ -177,7 +176,7 @@ function restart() {
   gameOverState.value = createGameOverState()
   isGameOver.value = false
   isBlinking.value = false
-  goldenEagleCount.value = 0
+  goldenCount.value = 0
   gameStartTime = performance.now()
   currentDifficulty.value = DIFFICULTY_LEVELS[0]
   showLevelUp.value = false
@@ -313,59 +312,33 @@ function loop(time: number) {
     const result = processEating(predator.state, prey.state.growthStage, now)
 
     if (result.turnedGolden) {
-      // 金の鷹：タカが最大段階で食べると、星にならずに盤面に残る
+      // 金色：どの動物も最大段階で食べると金色になり、盤面に残る
       predator.state = result.newState
-      predator.color = GOLDEN_EAGLE.COLOR
-      predator.name = GOLDEN_EAGLE.NAME
-      // 金の鷹は最大段階のタカより一段大きい半径になる
+      predator.color = GOLDEN.COLOR
+      // 金色の動物は最大段階より一段大きい半径になる
       const goldenRadius = calculateRadius(predator.state.species, predator.state.growthStage, true)
       applyGrowth(predator, goldenRadius)
-      goldenEagleCount.value += 1
-      // ボーナス点数
-      const goldenResult = recordGoldenEagle(scoreState.value)
+      goldenCount.value += 1
+      // ボーナス点数（巣立ちボーナスと同じ）
+      const goldenResult = recordGolden(scoreState.value, predator.state.species.tier)
       scoreState.value = goldenResult.state
-      // 「金の鷹！」の表示（星エフェクトの scoreLabel を流用）
+      // 「金色！」の表示（星エフェクトの scoreLabel を流用）
       starEffects.push({
         x: predator.body.position.x,
         y: predator.body.position.y,
         radius: predator.radius,
-        color: GOLDEN_EAGLE.COLOR,
+        color: GOLDEN.COLOR,
         riseSpeed: 18,
         swaySpeed: 3,
         phase: Math.random() * Math.PI * 2,
         startTime: now,
         durationMs: FLEDGE_STAR_DURATION_MS,
-        scoreLabel: `金の鷹！ +${goldenResult.bonus}`,
+        scoreLabel: `金色！ +${goldenResult.bonus}`,
       })
-      // 効果音：金の鷹になる
-      playGoldenEagle()
+      // 効果音：金色になる
+      playGolden()
       devLog(
-        `[金の鷹] ${predator.name} が最大段階で食べ物を食べて金の鷹になりました（ボーナス${goldenResult.bonus}点）`,
-      )
-    } else if (result.fledged) {
-      // 巣立ち：食べる側が星になって消える
-      toRemove.push(predator)
-      doomed.add(predator.body)
-      // 巣立ちボーナス
-      const fledgeResult = recordFledge(scoreState.value, predator.state.species.tier)
-      scoreState.value = fledgeResult.state
-      // 星エフェクト：1.5秒かけて浮き上がって消える。点数ラベルを添える。
-      starEffects.push({
-        x: predator.body.position.x,
-        y: predator.body.position.y,
-        radius: predator.radius,
-        color: predator.color,
-        riseSpeed: 18,
-        swaySpeed: 3,
-        phase: Math.random() * Math.PI * 2,
-        startTime: now,
-        durationMs: FLEDGE_STAR_DURATION_MS,
-        scoreLabel: `+${fledgeResult.bonus}`,
-      })
-      // 効果音：巣立ち
-      playFledge()
-      devLog(
-        `[巣立ち] ${predator.name} が最大段階で食べ物を食べて巣立ちました（段階${oldGrowthStage}、ボーナス${fledgeResult.bonus}点）`,
+        `[金色] ${predator.name} が最大段階で食べ物を食べて金色になりました（ボーナス${goldenResult.bonus}点）`,
       )
     } else {
       // 食べた：獲物が星になって消える（0.5秒の短い演出）
@@ -399,8 +372,10 @@ function loop(time: number) {
           `[育った] ${predator.name} が段階${oldGrowthStage} → ${predator.state.growthStage} に育ちました（半径 ${predator.radius.toFixed(2)}、ボーナス${growResult.bonus}点）`,
         )
       }
-      // 食べた点数（コンボ含む）
-      const eatResult = recordEat(scoreState.value, prey.state.species.tier, prey.state.growthStage, now)
+      // 食べた点数（コンボ含む）。金色の動物が食われた場合は2倍
+      const eatResult = prey.state.isGolden
+        ? { state: scoreState.value, points: goldenEatenScore(prey.state.species.tier, prey.state.growthStage) }
+        : recordEat(scoreState.value, prey.state.species.tier, prey.state.growthStage, now)
       scoreState.value = eatResult.state
       devLog(
         `[食べた] ${predator.name} が ${prey.name} を食べました（段階${predator.state.growthStage}、消化 ${((result.newState.digestionEndTime - now) / 1000).toFixed(1)}秒、${eatResult.points}点）`,
@@ -525,9 +500,9 @@ onBeforeUnmount(() => {
         <span class="score-label">点数</span>
         <span class="score-value">{{ scoreState.score }}</span>
       </div>
-      <div class="golden-eagle">
-        <span class="golden-eagle-label">金の鷹</span>
-        <span class="golden-eagle-value">{{ goldenEagleCount }}羽</span>
+      <div class="golden">
+        <span class="golden-label">金色</span>
+        <span class="golden-value">{{ goldenCount }}匹</span>
       </div>
       <div class="combo">
         <span class="combo-label">コンボ</span>
@@ -655,7 +630,7 @@ onBeforeUnmount(() => {
   font-weight: bold;
 }
 
-.golden-eagle {
+.golden {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -663,7 +638,7 @@ onBeforeUnmount(() => {
   font-size: 14px;
 }
 
-.golden-eagle-value {
+.golden-value {
   font-weight: bold;
 }
 

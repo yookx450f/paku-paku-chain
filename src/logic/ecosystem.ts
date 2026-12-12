@@ -1,4 +1,4 @@
-import { ECOSYSTEM, EAT_FACING, GOLDEN_EAGLE, EAT_GRACE_SEC, type SpeciesDef } from '../game/constants'
+import { ECOSYSTEM, EAT_FACING, GOLDEN, EAT_GRACE_SEC, type SpeciesDef } from '../game/constants'
 import type { AnimalBody } from '../game/physics'
 
 /**
@@ -34,44 +34,33 @@ export function canEat(predatorTier: number, preyTier: number): boolean {
 
 /**
  * 食べた後の状態を計算する。
- * 1回食べるごとに一段育つ。最大段階（3）でもう1回食べると巣立ち。
+ * 1回食べるごとに一段育つ。最大段階（3）でもう1回食べると金色になる。
  * @param state 食べる側の現在の状態
  * @param preyGrowthStage 獲物の育ち段階（消化時間の計算に使用）
  * @param now 現在の時刻（performance.now() ベース）
- * @returns { newState, grew, fledged }  newState: 新しい状態、grew: 一段育ったか、fledged: 巣立ったか
+ * @returns { newState, grew, turnedGolden }  newState: 新しい状態、grew: 一段育ったか、turnedGolden: 金色になったか
  */
 export function processEating(
   state: AnimalState,
   preyGrowthStage: number,
   now: number,
-): { newState: AnimalState; grew: boolean; fledged: boolean; turnedGolden: boolean } {
-  // 金の鷹は食べない（食べる側・獲物どちらの判定でも除外する前提。
+): { newState: AnimalState; grew: boolean; turnedGolden: boolean } {
+  // 金色の動物は食べない（食べる側・獲物どちらの判定でも除外する前提。
   // 呼び出し側で除外されているが、防御的に true を返さない）
   if (state.isGolden) {
     return {
       newState: state,
       grew: false,
-      fledged: false,
       turnedGolden: false,
     }
   }
 
-  // 最大段階（3）で食べる場合は巣立ち
+  // 最大段階（3）で食べる場合は金色になる
   if (state.growthStage >= ECOSYSTEM.MAX_GROWTH_STAGE) {
-    // タカは巣立ちずみに「金の鷹」になって盤面に残る
-    if (state.species.tier === 5) {
-      return {
-        newState: { ...state, isGolden: true },
-        grew: false,
-        fledged: false,
-        turnedGolden: true,
-      }
-    }
     return {
-      newState: state,
+      newState: { ...state, isGolden: true },
       grew: false,
-      fledged: true,
-      turnedGolden: false,
+      turnedGolden: true,
     }
   }
 
@@ -93,7 +82,6 @@ export function processEating(
       droppedAt: state.droppedAt,
     },
     grew,
-    fledged: false,
     turnedGolden: false,
   }
 }
@@ -130,7 +118,7 @@ export function updateDigestion(state: AnimalState, now: number): AnimalState {
  * 半径を計算する。
  * @param species 種類
  * @param growthStage 育ち段階（1〜3）
- * @param isGolden 金の鷹かどうか（true なら一段大きくする）
+ * @param isGolden 金色かどうか（true なら一段大きくする）
  * @returns 半径
  */
 export function calculateRadius(species: SpeciesDef, growthStage: number, isGolden: boolean = false): number {
@@ -138,9 +126,9 @@ export function calculateRadius(species: SpeciesDef, growthStage: number, isGold
   for (let i = 1; i < growthStage; i++) {
     radius *= ECOSYSTEM.GROWTH_MULTIPLIER
   }
-  // 金の鷹は最大段階のタカより一段大きくする
+  // 金色の動物は最大段階より一段大きくする
   if (isGolden) {
-    radius *= GOLDEN_EAGLE.RADIUS_MULTIPLIER
+    radius *= GOLDEN.RADIUS_MULTIPLIER
   }
   return radius
 }
@@ -163,12 +151,13 @@ export function areTouching(a: AnimalBody, b: AnimalBody): boolean {
 /**
  * 食べる側が食べられる獲物を探す。
  * 触れている獲物が複数いる場合、最も近い1匹を返す。
+ * 金色の動物は食べる側にも獲物にもならない（金の鷹だけは食われない）。
  * @param predator 食べる側の動物
  * * @param preyList 獲物の候補リスト
  * @returns 食べるべき獲物（見つからなければ null）
  */
 export function findNearestPrey(predator: AnimalBody, preyList: AnimalBody[]): AnimalBody | null {
-  // 金の鷹は食べる側にも獲物にもならない
+  // 金色の動物は食べる側にも獲物にもならない
   if (predator.state.isGolden) return null
 
   let nearest: AnimalBody | null = null
@@ -178,7 +167,7 @@ export function findNearestPrey(predator: AnimalBody, preyList: AnimalBody[]): A
     // 同じ動物は食べない
     if (predator.body === prey.body) continue
 
-    // 金の鷹は食べられない
+    // 金色の動物は食べられない（金の鷹だけは食われない）
     if (prey.state.isGolden) continue
 
     // 食べられる関係かチェック

@@ -1,4 +1,4 @@
-import { T3, GOLDEN_EAGLE } from '../game/constants'
+import { T3, GOLDEN } from '../game/constants'
 
 /**
  * 点数とコンボの状態。
@@ -52,11 +52,11 @@ export function growBonus(predatorTier: number): number {
 }
 
 /**
- * 巣立ちボーナスを計算する（育ちボーナスの2倍）。
+ * 金色になったときのボーナスを計算する（巣立ちボーナスと同じ）。
  * @param predatorTier 食べる側の種類（1〜5）
  * @returns ボーナス点
  */
-export function fledgeBonus(predatorTier: number): number {
+export function goldenBonus(predatorTier: number): number {
   return growBonus(predatorTier) * 2
 }
 
@@ -124,16 +124,16 @@ export function recordGrow(
 }
 
 /**
- * 巣立ちボーナスを加える（コンボ倍率をかけない）。
+ * 金色になったときのボーナスを加える（コンボ倍率をかけない）。
  * @param state 現在の状態
  * @param predatorTier 食べる側の種類（1〜5）
  * @returns { state, bonus } 更新後の状態と入ったボーナス
  */
-export function recordFledge(
+export function recordGolden(
   state: ScoreState,
   predatorTier: number,
 ): { state: ScoreState; bonus: number } {
-  const bonus = fledgeBonus(predatorTier)
+  const bonus = goldenBonus(predatorTier)
   return {
     state: { ...state, score: state.score + bonus },
     bonus,
@@ -141,16 +141,11 @@ export function recordFledge(
 }
 
 /**
- * 金の鷹ボーナスを加える（コンボ倍率をかけない）。
- * @param state 現在の状態
- * @returns { state, bonus } 更新後の状態と入ったボーナス
+ * 金色の動物が食われたときの点数を計算する（通常より高くする）。
+ * @param preyTier 獲物の種類（1〜4）
+ * @param preyGrowthStage 獲物の育ち段階（1〜3）
+ * @returns 点数（通常 × GOLDEN.EATEN_SCORE_MULTIPLIER）
  */
-export function recordGoldenEagle(
-  state: ScoreState,
-): { state: ScoreState; bonus: number } {
-  const bonus = GOLDEN_EAGLE.BONUS_SCORE
-  return {
-    state: { ...state, score: state.score + bonus },
-    bonus,
-  }
+export function goldenEatenScore(preyTier: number, preyGrowthStage: number): number {
+  return eatScore(preyTier, preyGrowthStage) * GOLDEN.EATEN_SCORE_MULTIPLIER
 }

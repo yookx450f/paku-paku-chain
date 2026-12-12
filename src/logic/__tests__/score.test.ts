@@ -3,12 +3,14 @@ import {
   createScoreState,
   recordEat,
   recordGrow,
-  recordFledge,
+  recordGolden,
+  goldenEatenScore,
   comboMultiplier,
   eatScore,
   growBonus,
-  fledgeBonus,
+  goldenBonus,
 } from '../score'
+import { GOLDEN } from '../../game/constants'
 
 describe('点数：食べた点数（種類×育ち段階）', () => {
   it('ハエ（10点）×育ち段階1 = 10点', () => {
@@ -58,13 +60,27 @@ describe('点数：育ったときのボーナス', () => {
   })
 })
 
-describe('点数：巣立ちボーナス（育ちボーナスの2倍）', () => {
-  it('ハエが巣立った = 100点', () => {
-    expect(fledgeBonus(1)).toBe(100)
+describe('点数：金色ボーナス（育ちボーナスの2倍）', () => {
+  it('ハエが金色になった = 100点', () => {
+    expect(goldenBonus(1)).toBe(100)
   })
 
-  it('タカが巣立った = 1600点', () => {
-    expect(fledgeBonus(5)).toBe(1600)
+  it('タカが金色になった = 1600点', () => {
+    expect(goldenBonus(5)).toBe(1600)
+  })
+})
+
+describe('点数：金色の動物が食われたときの点数（通常×2）', () => {
+  it('金色のハエ（段階1）が食われた = 20点', () => {
+    expect(goldenEatenScore(1, 1)).toBe(20)
+  })
+
+  it('金色のヘビ（段階3）が食われた = 600点', () => {
+    expect(goldenEatenScore(4, 3)).toBe(600)
+  })
+
+  it('GOLDEN.EATEN_SCORE_MULTIPLIER は2', () => {
+    expect(GOLDEN.EATEN_SCORE_MULTIPLIER).toBe(2)
   })
 })
 
@@ -158,8 +174,8 @@ describe('点数：recordGrow（育ちボーナス、コンボ倍率をかけな
   })
 })
 
-describe('点数：recordFledge（巣立ちボーナス、コンボ倍率をかけない）', () => {
-  it('巣立ちボーナスはコンボ倍率をかけない', () => {
+describe('点数：recordGolden（金色ボーナス、コンボ倍率をかけない）', () => {
+  it('金色ボーナスはコンボ倍率をかけない', () => {
     let state = createScoreState()
     // コンボ2の状態にする
     const r1 = recordEat(state, 1, 1, 1000)
@@ -168,8 +184,8 @@ describe('点数：recordFledge（巣立ちボーナス、コンボ倍率をか�
     state = r2.state
     expect(state.combo).toBe(2)
 
-    // 巣立ちボーナス：ハエ = 100点（コンボ倍率をかけない）
-    const r3 = recordFledge(state, 1)
+    // 金色ボーナス：ハエ = 100点（コンボ倍率をかけない）
+    const r3 = recordGolden(state, 1)
     expect(r3.bonus).toBe(100)
     expect(r3.state.score).toBe(state.score + 100)
   })

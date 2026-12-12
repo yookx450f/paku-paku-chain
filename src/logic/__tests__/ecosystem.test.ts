@@ -15,11 +15,11 @@ import {
   updateMouthFacing,
   isInGracePeriod,
 } from '../ecosystem'
-import { SPECIES, EAT_FACING, GOLDEN_EAGLE, EAT_GRACE_SEC } from '../../game/constants'
+import { SPECIES, EAT_FACING, GOLDEN, EAT_GRACE_SEC } from '../../game/constants'
 import type { AnimalBody } from '../../game/physics'
 
-describe('金の鷹：タカが最大段階で食べると金の鷹になる', () => {
-  it('タカが最大段階（3）で食べると金の鷹になること', () => {
+describe('金色：どの動物も最大段階で食べると金色になる', () => {
+  it('タカが最大段階（3）で食べると金色になること', () => {
     const hawk = SPECIES.find((s) => s.tier === 5)! // タカ
     const state = createAnimalState(hawk)
     // 最大段階まで育てる
@@ -27,36 +27,52 @@ describe('金の鷹：タカが最大段階で食べると金の鷹になる', (
     // 食べる
     const result = processEating(state, 4, 0) // ヘビを食べる
     expect(result.turnedGolden).toBe(true)
-    expect(result.fledged).toBe(false)
     expect(result.newState.isGolden).toBe(true)
   })
 
-  it('金の鷹になったあとも盤面に残る（消えない）', () => {
-    const hawk = SPECIES.find((s) => s.tier === 5)! // タカ
-    const state = createAnimalState(hawk)
+  it('カマキリが最大段階（3）で食べると金色になること', () => {
+    const mantis = SPECIES.find((s) => s.tier === 2)! // カマキリ
+    const state = createAnimalState(mantis)
     state.growthStage = 3
-    const result = processEating(state, 4, 0)
-    // fledged が false なので、呼び出し側では消さない
-    expect(result.fledged).toBe(false)
+    const result = processEating(state, 1, 0) // ハエを食べる
+    expect(result.turnedGolden).toBe(true)
+    expect(result.newState.isGolden).toBe(true)
   })
 
-  it('金の鷹は食べない（食べる側として機能しない）', () => {
+  it('トカゲが最大段階（3）で食べると金色になること', () => {
+    const lizard = SPECIES.find((s) => s.tier === 3)! // トカゲ
+    const state = createAnimalState(lizard)
+    state.growthStage = 3
+    const result = processEating(state, 2, 0) // カマキリを食べる
+    expect(result.turnedGolden).toBe(true)
+    expect(result.newState.isGolden).toBe(true)
+  })
+
+  it('ヘビが最大段階（3）で食べると金色になること', () => {
+    const snake = SPECIES.find((s) => s.tier === 4)! // ヘビ
+    const state = createAnimalState(snake)
+    state.growthStage = 3
+    const result = processEating(state, 3, 0) // トカゲを食べる
+    expect(result.turnedGolden).toBe(true)
+    expect(result.newState.isGolden).toBe(true)
+  })
+
+  it('金色の動物は食べない（食べる側として機能しない）', () => {
     const hawk = SPECIES.find((s) => s.tier === 5)! // タカ
     const goldenState = createAnimalState(hawk)
     goldenState.isGolden = true
-    // 金の鷹が processEating を呼んでも、何も起きない
+    // 金色の動物が processEating を呼んでも、何も起きない
     const result = processEating(goldenState, 1, 0)
     expect(result.grew).toBe(false)
-    expect(result.fledged).toBe(false)
     expect(result.turnedGolden).toBe(false)
   })
 
-  it('金の鷹は食べられない（findNearestPrey で除外される）', () => {
+  it('金色の動物は食べられない（金の鷹だけは食われない）', () => {
     const hawk = SPECIES.find((s) => s.tier === 5)! // タカ
     const goldenHawk = createAnimalState(hawk)
     goldenHawk.isGolden = true
 
-    // 食べる側（タカ）と獲物（金の鷹）のテスト用 AnimalBody を作成
+    // 食べる側（タカ）と獲物（金色のタカ）のテスト用 AnimalBody を作成
     const predator: AnimalBody = {
       body: { position: { x: 0, y: 0 } } as Matter.Body,
       radius: 14.5,
@@ -72,35 +88,9 @@ describe('金の鷹：タカが最大段階で食べると金の鷹になる', (
       state: goldenHawk,
     }
 
-    // 金の鷹は獲物として見つからない
+    // 金色の動物は獲物として見つからない
     const result = findNearestPrey(predator, [prey])
     expect(result).toBeNull()
-  })
-
-  it('他の動物（カマキリ・トカゲ・ヘビ）の巣立ちは今までどおり星になって消える', () => {
-    // カマキリ（2段階）
-    const mantis = SPECIES.find((s) => s.tier === 2)!
-    const mantisState = createAnimalState(mantis)
-    mantisState.growthStage = 3
-    const mantisResult = processEating(mantisState, 1, 0)
-    expect(mantisResult.fledged).toBe(true)
-    expect(mantisResult.turnedGolden).toBe(false)
-
-    // トカゲ（3段階）
-    const lizard = SPECIES.find((s) => s.tier === 3)!
-    const lizardState = createAnimalState(lizard)
-    lizardState.growthStage = 3
-    const lizardResult = processEating(lizardState, 2, 0)
-    expect(lizardResult.fledged).toBe(true)
-    expect(lizardResult.turnedGolden).toBe(false)
-
-    // ヘビ（4段階）
-    const snake = SPECIES.find((s) => s.tier === 4)!
-    const snakeState = createAnimalState(snake)
-    snakeState.growthStage = 3
-    const snakeResult = processEating(snakeState, 3, 0)
-    expect(snakeResult.fledged).toBe(true)
-    expect(snakeResult.turnedGolden).toBe(false)
   })
 })
 
@@ -174,15 +164,16 @@ describe('AC-02: 1回食べるごとに一段育つ', () => {
     expect(result2.newState.growthStage).toBe(3)
   })
 
-  it('3回目（最大段階で食べる）で巣立つこと', () => {
+  it('3回目（最大段階で食べる）で金色になること', () => {
     const state = createAnimalState(SPECIES[0]) // ハエ
     // 1回目：段階2になる
     const result1 = processEating(state, 1, 0)
     // 2回目：段階3になる
     const result2 = processEating(result1.newState, 1, 1000)
-    // 3回目：巣立ち
+    // 3回目：金色になる
     const result3 = processEating(result2.newState, 1, 2000)
-    expect(result3.fledged).toBe(true)
+    expect(result3.turnedGolden).toBe(true)
+    expect(result3.newState.isGolden).toBe(true)
   })
 
   it('獲物の育ち段階が違っても育ちは一段ずつであること', () => {
@@ -196,9 +187,9 @@ describe('AC-02: 1回食べるごとに一段育つ', () => {
     const result2 = processEating(result1.newState, 2, 1000)
     expect(result2.newState.growthStage).toBe(3)
     
-    // 3段階目の獲物を食べる（巣立ち）
+    // 3段階目の獲物を食べる（金色になる）
     const result3 = processEating(result2.newState, 3, 2000)
-    expect(result3.fledged).toBe(true)
+    expect(result3.turnedGolden).toBe(true)
   })
 })
 
@@ -248,16 +239,16 @@ describe('calculateRadius', () => {
     expect(calculateRadius(species, 3)).toBeCloseTo(4 * 1.18 * 1.18, 5)
   })
 
-  it('金の鷹は最大段階のタカより一段大きい半径になる', () => {
+  it('金色の動物は最大段階より一段大きい半径になる', () => {
     const hawk = SPECIES.find((s) => s.tier === 5)! // タカ
     // 最大段階（3）のタカの半径
     const maxHawkRadius = calculateRadius(hawk, 3, false)
-    // 金の鷹（最大段階で食べる）の半径
+    // 金色（最大段階で食べる）の半径
     const goldenRadius = calculateRadius(hawk, 3, true)
-    // 金の鷹は最大段階のタカより大きい
+    // 金色の動物は最大段階より大きい
     expect(goldenRadius).toBeGreaterThan(maxHawkRadius)
     // 育ち段階1つ分（×1.18）大きい
-    expect(goldenRadius).toBeCloseTo(maxHawkRadius * GOLDEN_EAGLE.RADIUS_MULTIPLIER, 5)
+    expect(goldenRadius).toBeCloseTo(maxHawkRadius * GOLDEN.RADIUS_MULTIPLIER, 5)
   })
 })
 
@@ -291,7 +282,7 @@ describe('育ち段階と半径の反映', () => {
     expect(radius).toBeCloseTo(4 * 1.18 * 1.18, 5)
   })
   
-  it('最大段階（3）で食べるると巣立つこと', () => {
+  it('最大段階（3）で食べると金色になること', () => {
     const species = SPECIES[0] // ハエ（半径4）
     const state = createAnimalState(species)
     
@@ -299,9 +290,9 @@ describe('育ち段階と半径の反映', () => {
     const result1 = processEating(state, 1, 0)
     // 2回目：段階3
     const result2 = processEating(result1.newState, 1, 1000)
-    // 3回目：巣立ち
+    // 3回目：金色になる
     const result3 = processEating(result2.newState, 1, 2000)
-    expect(result3.fledged).toBe(true)
+    expect(result3.turnedGolden).toBe(true)
   })
 })
 
@@ -487,8 +478,8 @@ describe('消化時間の計算：全ての組み合わせで数値になる', (
         
         const result = processEating(predator, preyStage, 0)
         
-        // 巣立ちでない場合、消化時間が数値になることを確認
-        if (!result.fledged) {
+        // 金色でない場合、消化時間が数値になることを確認
+        if (!result.turnedGolden) {
           expect(result.newState.digestionEndTime).toBeGreaterThan(0)
           expect(Number.isFinite(result.newState.digestionEndTime)).toBe(true)
         }

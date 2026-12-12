@@ -77,16 +77,16 @@ export const BACKGROUND = {
   SOIL_COLOR: '#8b6f47',
 } as const
 
-/** 金の鷹で使う数値 */
-export const GOLDEN_EAGLE = {
-  /** 金の鷹になったときのボーナス点 */
+/** 金色の動物で使う数値 */
+export const GOLDEN = {
+  /** 金色になったときのボーナス点（巣立ちボーナスと同じ） */
   BONUS_SCORE: 1600,
-  /** 金の鷹の色 */
+  /** 金色の動物の色 */
   COLOR: '#ffd700',
-  /** 金の鷹の表示名 */
-  NAME: '金の鷹',
-  /** 金の鷹の半径倍率（最大段階のタカより一段大きい） */
+  /** 金色の動物の半径倍率（最大段階より一段大きい） */
   RADIUS_MULTIPLIER: 1.18,
+  /** 金色の動物が食われたときの点数倍率（通常より高くする） */
+  EATEN_SCORE_MULTIPLIER: 2,
 } as const
 
 /** T3 で使う数値（出現・救済・ストック・点数・コンボ・終了判定） */

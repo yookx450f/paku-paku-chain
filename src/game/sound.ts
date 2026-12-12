@@ -148,33 +148,9 @@ export function playGrow(): void {
 }
 
 /**
- * 巣立ち（星になる）：きらきらした短い音
+ * 金色になる：少し長めの華やかな音
  */
-export function playFledge(): void {
-  if (!canPlaySound()) return
-  const ctx = getAudioContext()
-  const gain = createGain()
-  // 2つのオシレーターを少しずらして鳴らして「きらきら」感を出す
-  const osc1 = ctx.createOscillator()
-  const osc2 = ctx.createOscillator()
-  osc1.type = 'sine'
-  osc2.type = 'sine'
-  osc1.frequency.value = 880
-  osc2.frequency.value = 1100
-  osc1.connect(gain)
-  osc2.connect(gain)
-  gain.gain.setValueAtTime(MASTER_VOLUME, ctx.currentTime)
-  gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.2)
-  osc1.start()
-  osc2.start()
-  osc1.stop(ctx.currentTime + 0.2)
-  osc2.stop(ctx.currentTime + 0.2)
-}
-
-/**
- * 金の鷹になる：少し長めの華やかな音
- */
-export function playGoldenEagle(): void {
+export function playGolden(): void {
   if (!canPlaySound()) return
   const ctx = getAudioContext()
   const gain = createGain()

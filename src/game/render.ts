@@ -1,5 +1,5 @@
 import type Matter from 'matter-js'
-import { BOX_WIDTH, BOX_HEIGHT, LIMIT_LINE_FROM_BOTTOM_RATIO, BACKGROUND } from './constants'
+import { BOX_WIDTH, BOX_HEIGHT, LIMIT_LINE_FROM_BOTTOM_RATIO, BACKGROUND, GOLDEN } from './constants'
 import type { AnimalBody } from './physics'
 import { getAnimalImage, getImageCount } from './images'
 
@@ -135,7 +135,7 @@ export function render(
     
     // 絵を取得（食べている最中かどうかを判定）
     const isEating = eatingIndicators.some(ind => ind.predator.body === a.body)
-    const img = getAnimalImage(a.name, a.state.isDigesting, isEating, frameCount)
+    const img = getAnimalImage(a.name, a.state.isDigesting, isEating, frameCount, a.state.isGolden)
     
     if (img) {
       // 絵を表示（円の直径に合わせて表示、口の向きで回転）
@@ -149,9 +149,10 @@ export function render(
       ctx.restore()
     } else {
       // 絵が読み込めていない場合は色付きの丸で代替表示
+      // 金色の動物の場合は金色の丸で表示
       ctx.beginPath()
       ctx.arc(x, y, a.radius, 0, Math.PI * 2)
-      ctx.fillStyle = a.color
+      ctx.fillStyle = a.state.isGolden ? GOLDEN.COLOR : a.color
       ctx.fill()
       ctx.strokeStyle = 'rgba(0,0,0,0.35)'
       ctx.lineWidth = 0.8
@@ -186,7 +187,7 @@ export function render(
 
     // 消化中のZzz表示（3枚目の絵が無い動物の場合）
     if (a.state.isDigesting) {
-      const imageCount = getImageCount(a.name)
+      const imageCount = getImageCount(a.name, a.state.isGolden)
       if (imageCount < 3) {
         const zzzY = y - a.radius - 6
         ctx.fillStyle = '#ffffff'
