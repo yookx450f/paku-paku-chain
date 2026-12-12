@@ -52,6 +52,7 @@ export function render(
   guideX: number | null,
   guideRadius: number,
   guideColor: string,
+  guideSpeciesName: string,
   scale: number,
   offsetX: number,
   offsetY: number,
@@ -115,7 +116,7 @@ export function render(
     indicatorByPrey.set(ind.prey.body, ind)
   }
 
-  // 動物（絵または色付きの丸＋名前ラベル＋Zzz表示）
+  // 動物（絵または色付きの丸＋Zzz表示）
   for (const a of animals) {
     const { x, y } = a.body.position
     
@@ -161,14 +162,14 @@ export function render(
       ctx.closePath()
       ctx.fillStyle = '#1e2430'
       ctx.fill()
-    }
 
-    // 名前ラベル
-    ctx.fillStyle = '#ffffff'
-    ctx.font = `${Math.max(3, a.radius * 0.7)}px sans-serif`
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText(a.name, x, y)
+      // 名前ラベル（絵が無い場合のみ表示）
+      ctx.fillStyle = '#ffffff'
+      ctx.font = `${Math.max(3, a.radius * 0.7)}px sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(a.name, x, y)
+    }
 
     // 消化中のZzz表示（3枚目の絵が無い動物の場合）
     if (a.state.isDigesting) {
@@ -206,13 +207,24 @@ export function render(
     ctx.stroke()
     ctx.setLineDash([])
 
-    // 落とす予定の丸の位置（上端に半透明で表示）
-    ctx.beginPath()
-    ctx.arc(guideX, guideRadius + 1, guideRadius, 0, Math.PI * 2)
-    ctx.fillStyle = guideColor
-    ctx.globalAlpha = 0.6
-    ctx.fill()
-    ctx.globalAlpha = 1
+    // 落とす予定の動物の位置（上端に半透明で表示）
+    const guideImg = getAnimalImage(guideSpeciesName, false, false, frameCount)
+    if (guideImg) {
+      // 絵を表示
+      const size = guideRadius * 2
+      ctx.save()
+      ctx.globalAlpha = 0.6
+      ctx.drawImage(guideImg, guideX - guideRadius, 1, size, size)
+      ctx.restore()
+    } else {
+      // 絵が読み込めていない場合は色付きの丸で代替表示
+      ctx.beginPath()
+      ctx.arc(guideX, guideRadius + 1, guideRadius, 0, Math.PI * 2)
+      ctx.fillStyle = guideColor
+      ctx.globalAlpha = 0.6
+      ctx.fill()
+      ctx.globalAlpha = 1
+    }
   }
 
   ctx.restore()

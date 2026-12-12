@@ -447,6 +447,7 @@ function loop(time: number) {
       guideX,
       nextSpecies.value.radius,
       nextSpecies.value.color,
+      nextSpecies.value.name,
       scale,
       offsetX,
       offsetY,
