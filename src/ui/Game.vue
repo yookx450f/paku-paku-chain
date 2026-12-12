@@ -35,6 +35,19 @@ import { createStockState, depositOrSwap, afterDrop, type StockState } from '../
 import { createScoreState, recordEat, recordGrow, recordFledge, recordGoldenEagle, type ScoreState } from '../logic/score'
 import { createGameOverState, updateGameOver, afterDropGameOver, type GameOverState } from '../logic/gameOver'
 import { getDifficultyLevel, DIFFICULTY_LEVELS, type DifficultyLevel } from '../logic/difficulty'
+import {
+  playDrop,
+  playEat,
+  playGrow,
+  playFledge,
+  playGoldenEagle,
+  playLevelUp,
+  playGameOver,
+  isSoundEnabled,
+  setSoundEnabled,
+  loadSoundSetting,
+  disposeAudio,
+} from '../game/sound'
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 
@@ -55,6 +68,7 @@ let gameStartTime = 0
 const currentDifficulty = ref<DifficultyLevel>(DIFFICULTY_LEVELS[0])
 const showLevelUp = ref(false)
 const levelUpMessage = ref('')
+const soundEnabled = ref(isSoundEnabled())
 
 /** ストックの状態 */
 const stock = ref<StockState>(createStockState())
@@ -141,6 +155,9 @@ function drop() {
   const tiers = animals.map((a) => a.state.species.tier)
   const result = pickNextSpecies(tiers, currentDifficulty.value, Math.random)
   nextSpecies.value = result.species
+  
+  // 効果音：落とす
+  playDrop()
 }
 
 function restart() {
@@ -182,6 +199,11 @@ function handleStockClick() {
   }
 }
 
+function toggleSound() {
+  soundEnabled.value = !soundEnabled.value
+  setSoundEnabled(soundEnabled.value)
+}
+
 function onPointerDown(e: PointerEvent) {
   guideX = toGameX(e.clientX)
 }
@@ -213,6 +235,8 @@ function loop(time: number) {
     currentDifficulty.value = newDifficulty
     showLevelUp.value = true
     levelUpMessage.value = `Lv${newDifficulty.level}！`
+    // 効果音：段階アップ
+    playLevelUp()
     setTimeout(() => {
       showLevelUp.value = false
     }, 1000)
@@ -299,6 +323,8 @@ function loop(time: number) {
         durationMs: FLEDGE_STAR_DURATION_MS,
         scoreLabel: `金の鷹！ +${goldenResult.bonus}`,
       })
+      // 効果音：金の鷹になる
+      playGoldenEagle()
       devLog(
         `[金の鷹] ${predator.name} が最大段階で食べ物を食べて金の鷹になりました（ボーナス${goldenResult.bonus}点）`,
       )
@@ -322,6 +348,8 @@ function loop(time: number) {
         durationMs: FLEDGE_STAR_DURATION_MS,
         scoreLabel: `+${fledgeResult.bonus}`,
       })
+      // 効果音：巣立ち
+      playFledge()
       devLog(
         `[巣立ち] ${predator.name} が最大段階で食べ物を食べて巣立ちました（段階${oldGrowthStage}、ボーナス${fledgeResult.bonus}点）`,
       )
@@ -342,6 +370,8 @@ function loop(time: number) {
         scoreLabel: null,
       })
       predator.state = result.newState
+      // 効果音：食べる
+      playEat(predator.state.species.tier)
       // 育ち段階が変わったら、物理ボディと描画の半径を更新
       if (predator.state.growthStage !== oldGrowthStage) {
         const newRadius = calculateRadius(predator.state.species, predator.state.growthStage)
@@ -349,6 +379,8 @@ function loop(time: number) {
         // 育ちボーナス
         const growResult = recordGrow(scoreState.value, predator.state.species.tier)
         scoreState.value = growResult.state
+        // 効果音：育つ
+        playGrow()
         devLog(
           `[育った] ${predator.name} が段階${oldGrowthStage} → ${predator.state.growthStage} に育ちました（半径 ${predator.radius.toFixed(2)}、ボーナス${growResult.bonus}点）`,
         )
@@ -385,6 +417,8 @@ function loop(time: number) {
   isBlinking.value = gameOverResult.blinking
   if (gameOverResult.state.gameOver) {
     isGameOver.value = true
+    // 効果音：終了
+    playGameOver()
   }
 
   // 星エフェクトの更新（期限切れを除去）
@@ -415,6 +449,10 @@ function loop(time: number) {
 }
 
 onMounted(() => {
+  // 音の設定を読み込む
+  loadSoundSetting()
+  soundEnabled.value = isSoundEnabled()
+  
   engine = createWorld().engine
   gameStartTime = performance.now()
   resize()
@@ -429,6 +467,8 @@ onBeforeUnmount(() => {
     Matter.Composite.clear(engine.world, false)
     Matter.Engine.clear(engine)
   }
+  // AudioContext を解放
+  disposeAudio()
 })
 </script>
 
@@ -470,6 +510,9 @@ onBeforeUnmount(() => {
         <span class="difficulty-value">{{ currentDifficulty.level }}</span>
       </div>
       <button class="restart" type="button" @click="restart">リスタート</button>
+      <button class="sound-toggle" type="button" @click="toggleSound">
+        {{ soundEnabled ? '🔊' : '🔇' }}
+      </button>
     </div>
     <canvas
       ref="canvasRef"
@@ -615,6 +658,16 @@ onBeforeUnmount(() => {
   border-radius: 8px;
   padding: 8px 16px;
   font-size: 14px;
+  cursor: pointer;
+}
+
+.sound-toggle {
+  background: #3d4a63;
+  color: #e0e6ef;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 16px;
   cursor: pointer;
 }
 
