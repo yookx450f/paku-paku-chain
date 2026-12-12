@@ -586,7 +586,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #e0e6ef;
+  color: #1e2430;
   font-size: 14px;
 }
 
@@ -607,7 +607,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #e0e6ef;
+  color: #1e2430;
   font-size: 14px;
 }
 
@@ -647,7 +647,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #e0e6ef;
+  color: #1e2430;
   font-size: 14px;
 }
 
@@ -671,7 +671,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #e0e6ef;
+  color: #1e2430;
   font-size: 14px;
 }
 
@@ -683,7 +683,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 4px;
-  color: #e0e6ef;
+  color: #1e2430;
   font-size: 14px;
 }
 

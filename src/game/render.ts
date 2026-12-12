@@ -65,9 +65,10 @@ export function render(
   const w = ctx.canvas.width
   const h = ctx.canvas.height
 
-  // 背景（キャンバス全体）：空のグラデーション（上から白→下へ薄い青）
+  // 背景（キャンバス全体）：空のグラデーション（下から70%までは青空、そこから上へ向けて白に近づく）
   const skyGradient = ctx.createLinearGradient(0, 0, 0, h)
   skyGradient.addColorStop(0, BACKGROUND.SKY_TOP)
+  skyGradient.addColorStop(1 - BACKGROUND.SKY_BLUE_RATIO, BACKGROUND.SKY_MID)
   skyGradient.addColorStop(1, BACKGROUND.SKY_BOTTOM)
   ctx.fillStyle = skyGradient
   ctx.fillRect(0, 0, w, h)
@@ -76,9 +77,10 @@ export function render(
   ctx.translate(offsetX, offsetY)
   ctx.scale(scale, scale)
 
-  // 箱の内側：空のグラデーション（上から白→下へ薄い青）
+  // 箱の内側：空のグラデーション（下から70%までは青空、そこから上へ向けて白に近づく）
   const boxSkyGradient = ctx.createLinearGradient(0, 0, 0, BOX_HEIGHT)
   boxSkyGradient.addColorStop(0, BACKGROUND.SKY_TOP)
+  boxSkyGradient.addColorStop(1 - BACKGROUND.SKY_BLUE_RATIO, BACKGROUND.SKY_MID)
   boxSkyGradient.addColorStop(1, BACKGROUND.SKY_BOTTOM)
   ctx.fillStyle = boxSkyGradient
   ctx.fillRect(0, 0, BOX_WIDTH, BOX_HEIGHT)

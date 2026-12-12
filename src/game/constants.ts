@@ -65,9 +65,12 @@ export const LIMIT_LINE_FROM_BOTTOM_RATIO = 0.75
 
 /** 背景（空と土） */
 export const BACKGROUND = {
-  /** 空のグラデーション：上（白）→ 下（薄い青） */
+  /** 空のグラデーション：上（白）→ 下（青空）。下から高さの70%までは青空、そこから上へ向けて白に近づく */
   SKY_TOP: '#ffffff',
-  SKY_BOTTOM: '#cfe8f7',
+  SKY_MID: '#87ceeb',
+  SKY_BOTTOM: '#87ceeb',
+  /** 青空を維持する高さの割合（下から測る。0.7 = 下から70%） */
+  SKY_BLUE_RATIO: 0.7,
   /** 土の帯：箱の高さに対する割合（0.05 = 高さの5%） */
   SOIL_HEIGHT_RATIO: 0.05,
   /** 土の帯の色 */
