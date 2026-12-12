@@ -62,6 +62,8 @@ export const GOLDEN_EAGLE = {
   COLOR: '#ffd700',
   /** 金の鷹の表示名 */
   NAME: '金の鷹',
+  /** 金の鷹の半径倍率（最大段階のタカより一段大きい） */
+  RADIUS_MULTIPLIER: 1.18,
 } as const
 
 /** T3 で使う数値（出現・救済・ストック・点数・コンボ・終了判定） */

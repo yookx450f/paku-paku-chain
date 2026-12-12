@@ -1,5 +1,5 @@
 import type Matter from 'matter-js'
-import { ECOSYSTEM, EAT_CONTACT_SECONDS, type SpeciesDef } from '../game/constants'
+import { ECOSYSTEM, EAT_CONTACT_SECONDS, GOLDEN_EAGLE, type SpeciesDef } from '../game/constants'
 import type { AnimalBody } from '../game/physics'
 
 /**
@@ -125,12 +125,17 @@ export function updateDigestion(state: AnimalState, now: number): AnimalState {
  * 半径を計算する。
  * @param species 種類
  * @param growthStage 育ち段階（1〜3）
+ * @param isGolden 金の鷹かどうか（true なら一段大きくする）
  * @returns 半径
  */
-export function calculateRadius(species: SpeciesDef, growthStage: number): number {
+export function calculateRadius(species: SpeciesDef, growthStage: number, isGolden: boolean = false): number {
   let radius = species.radius
   for (let i = 1; i < growthStage; i++) {
     radius *= ECOSYSTEM.GROWTH_MULTIPLIER
+  }
+  // 金の鷹は最大段階のタカより一段大きくする
+  if (isGolden) {
+    radius *= GOLDEN_EAGLE.RADIUS_MULTIPLIER
   }
   return radius
 }

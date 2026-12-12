@@ -11,7 +11,7 @@ import {
   updateContact,
   isContactLongEnough,
 } from '../ecosystem'
-import { SPECIES, EAT_CONTACT_SECONDS } from '../../game/constants'
+import { SPECIES, EAT_CONTACT_SECONDS, GOLDEN_EAGLE } from '../../game/constants'
 import type { AnimalBody } from '../../game/physics'
 
 describe('金の鷹：タカが最大段階で食べると金の鷹になる', () => {
@@ -242,6 +242,18 @@ describe('calculateRadius', () => {
     expect(calculateRadius(species, 1)).toBe(4)
     expect(calculateRadius(species, 2)).toBeCloseTo(4 * 1.18, 5)
     expect(calculateRadius(species, 3)).toBeCloseTo(4 * 1.18 * 1.18, 5)
+  })
+
+  it('金の鷹は最大段階のタカより一段大きい半径になる', () => {
+    const hawk = SPECIES.find((s) => s.tier === 5)! // タカ
+    // 最大段階（3）のタカの半径
+    const maxHawkRadius = calculateRadius(hawk, 3, false)
+    // 金の鷹（最大段階で食べる）の半径
+    const goldenRadius = calculateRadius(hawk, 3, true)
+    // 金の鷹は最大段階のタカより大きい
+    expect(goldenRadius).toBeGreaterThan(maxHawkRadius)
+    // 育ち段階1つ分（×1.18）大きい
+    expect(goldenRadius).toBeCloseTo(maxHawkRadius * GOLDEN_EAGLE.RADIUS_MULTIPLIER, 5)
   })
 })
 

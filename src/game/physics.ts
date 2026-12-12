@@ -126,6 +126,9 @@ export function removeEscapedBodies(engine: Matter.Engine): number {
  * までまとめて更新される（Body.scale の内部で Body.setMass /
  * Body.setInertia が呼ばれる）。等倍率の scale なら円は円のまま。
  *
+ * 半径を大きくしたあと、箱の外（壁や床）へめり込まないよう
+ * 中心位置を箱の内壁内にクランプする。
+ *
  * @param animal 動物
  * @param newRadius 新しい半径
  */
@@ -133,6 +136,14 @@ export function applyGrowth(animal: AnimalBody, newRadius: number) {
   const scale = newRadius / animal.radius
   Body.scale(animal.body, scale, scale)
   animal.radius = newRadius
+
+  // 箱の内壁内にクランプ（壁を突き抜けたり盤面の外へ出ない）
+  const { x, y } = animal.body.position
+  const clampedX = Math.min(Math.max(x, newRadius), BOX_WIDTH - newRadius)
+  const clampedY = Math.min(Math.max(y, newRadius), BOX_HEIGHT - newRadius)
+  if (clampedX !== x || clampedY !== y) {
+    Body.setPosition(animal.body, { x: clampedX, y: clampedY })
+  }
 }
 
 export { Engine, Composite, Events }

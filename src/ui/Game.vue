@@ -306,6 +306,9 @@ function loop(time: number) {
       predator.state = result.newState
       predator.color = GOLDEN_EAGLE.COLOR
       predator.name = GOLDEN_EAGLE.NAME
+      // 金の鷹は最大段階のタカより一段大きい半径になる
+      const goldenRadius = calculateRadius(predator.state.species, predator.state.growthStage, true)
+      applyGrowth(predator, goldenRadius)
       goldenEagleCount.value += 1
       // ボーナス点数
       const goldenResult = recordGoldenEagle(scoreState.value)
