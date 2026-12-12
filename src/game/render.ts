@@ -1,5 +1,21 @@
+import type Matter from 'matter-js'
 import { BOX_WIDTH, BOX_HEIGHT, LIMIT_LINE_FROM_BOTTOM_RATIO } from './constants'
 import type { AnimalBody } from './physics'
+
+/**
+ * 食べようとしている獲物の表示情報。
+ * 0.2秒の接触計測中に「今、誰を食べようとしているか」を示す。
+ */
+export interface EatingIndicator {
+  /** 食べようとしている獲物 */
+  prey: AnimalBody
+  /** 食べる側 */
+  predator: AnimalBody
+  /** 経過時間（ms） */
+  elapsedMs: number
+  /** 必要時間（ms） */
+  requiredMs: number
+}
 
 /**
  * Canvas に箱・図形・ガイド線・上限線を描く。
@@ -15,6 +31,7 @@ export function render(
   scale: number,
   offsetX: number,
   offsetY: number,
+  eatingIndicators: EatingIndicator[] = [],
 ) {
   const w = ctx.canvas.width
   const h = ctx.canvas.height
@@ -56,7 +73,13 @@ export function render(
   ctx.stroke()
   ctx.setLineDash([])
 
-  // 動物（色付きの丸＋名前ラベル）
+  // 食べようとしている獲物を引くための索引（Body → 表示情報）
+  const indicatorByPrey = new Map<Matter.Body, EatingIndicator>()
+  for (const ind of eatingIndicators) {
+    indicatorByPrey.set(ind.prey.body, ind)
+  }
+
+  // 動物（色付きの丸＋名前ラベル＋Zzz表示）
   for (const a of animals) {
     const { x, y } = a.body.position
     ctx.beginPath()
@@ -73,6 +96,22 @@ export function render(
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText(a.name, x, y)
+
+    // 消化中のZzz表示
+    if (a.state.isDigesting) {
+      const zzzY = y - a.radius - 6
+      ctx.fillStyle = '#ffffff'
+      ctx.font = `${Math.max(2, a.radius * 0.6)}px sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('Zzz', x, zzzY)
+    }
+
+    // 食べようとしている獲物の表示（輪＋吹き出し）
+    const ind = indicatorByPrey.get(a.body)
+    if (ind) {
+      drawEatingIndicator(ctx, ind)
+    }
   }
 
   // 落下位置のガイド線
@@ -96,4 +135,84 @@ export function render(
   }
 
   ctx.restore()
+}
+
+/**
+ * 「今、この獲物を食べようとしている」ことを示す表示を描く。
+ *
+ * 形：獲物の周りに点線の輪（進捗に応じて弧が伸びる）＋
+ * 食べる側から獲物へ向かう破線＋獲物の上に「ぱくっ…」の吹き出し。
+ * 0.2秒たつと輪が閉じる（弧が一周する）。
+ *
+ * @param ctx キャンバス
+ * @param ind 表示情報
+ */
+function drawEatingIndicator(ctx: CanvasRenderingContext2D, ind: EatingIndicator) {
+  const { prey, predator, elapsedMs, requiredMs } = ind
+  const px = prey.body.position.x
+  const py = prey.body.position.y
+  const progress = Math.min(1, elapsedMs / requiredMs)
+
+  // 1) 獲物のまわりの輪（進捗の弧）
+  const ringRadius = prey.radius + 2.5
+  ctx.strokeStyle = '#ffd166'
+  ctx.lineWidth = 1.2
+  ctx.setLineDash([])
+  ctx.beginPath()
+  ctx.arc(px, py, ringRadius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress)
+  ctx.stroke()
+
+  // 2) 食べる側から獲物へ向かう破線（誰が食べようとしているか示す）
+  const qx = predator.body.position.x
+  const qy = predator.body.position.y
+  ctx.strokeStyle = 'rgba(255,209,102,0.75)'
+  ctx.lineWidth = 0.8
+  ctx.setLineDash([1.5, 1.5])
+  ctx.beginPath()
+  ctx.moveTo(qx, qy)
+  ctx.lineTo(px, py)
+  ctx.stroke()
+  ctx.setLineDash([])
+
+  // 3) 吹き出し（獲物の上）
+  const bubbleText = 'ぱくっ…'
+  const fontSize = Math.max(3, prey.radius * 0.65)
+  ctx.font = `${fontSize}px sans-serif`
+  const textWidth = ctx.measureText(bubbleText).width
+  const padX = 1.6
+  const padY = 1.1
+  const bw = textWidth + padX * 2
+  const bh = fontSize + padY * 2
+  const bx = px - bw / 2
+  const by = py - prey.radius - 4 - bh
+
+  // 吹き出しのふくら
+  ctx.fillStyle = 'rgba(255,255,255,0.92)'
+  ctx.beginPath()
+  const r = 1.6
+  ctx.moveTo(bx + r, by)
+  ctx.lineTo(bx + bw - r, by)
+  ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + r)
+  ctx.lineTo(bx + bw, by + bh - r)
+  ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - r, by + bh)
+  ctx.lineTo(bx + r, by + bh)
+  ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - r)
+  ctx.lineTo(bx, by + r)
+  ctx.quadraticCurveTo(bx, by, bx + r, by)
+  ctx.closePath()
+  ctx.fill()
+
+  // しっぽ（獲物の方へ下がる三角）
+  ctx.beginPath()
+  ctx.moveTo(px - 1.2, by + bh)
+  ctx.lineTo(px + 1.2, by + bh)
+  ctx.lineTo(px, by + bh + 1.8)
+  ctx.closePath()
+  ctx.fill()
+
+  // 文字
+  ctx.fillStyle = '#3a3f4b'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(bubbleText, px, by + bh / 2)
 }

@@ -1,5 +1,6 @@
 import Matter from 'matter-js'
 import { BOX_WIDTH, BOX_HEIGHT, PHYSICS } from './constants'
+import type { AnimalState } from '../logic/ecosystem'
 
 const { Engine, Bodies, Body, Composite, Events } = Matter
 
@@ -8,6 +9,8 @@ export interface AnimalBody {
   radius: number
   color: string
   name: string
+  /** ロジック側の状態（T2 で追加） */
+  state: AnimalState
 }
 
 /**
@@ -61,6 +64,7 @@ export function createAnimal(
   radius: number,
   color: string,
   name: string,
+  state: AnimalState,
 ): AnimalBody {
   const body = Bodies.circle(x, radius + 1, radius, {
     friction: PHYSICS.friction,
@@ -69,7 +73,7 @@ export function createAnimal(
     restitution: PHYSICS.restitution,
     density: PHYSICS.density,
   })
-  return { body, radius, color, name }
+  return { body, radius, color, name, state }
 }
 
 /**
@@ -97,16 +101,38 @@ export function clampVelocities(engine: Matter.Engine) {
   }
 }
 
-/** 箱の外（または床の下）に抜けた図形を消す保険。 */
-export function removeEscapedBodies(engine: Matter.Engine) {
+/** 箱の外（または床の下）に抜けた図形を消す保険。除去回数を記録する。 */
+export function removeEscapedBodies(engine: Matter.Engine): number {
   const bodies = Composite.allBodies(engine.world)
+  let removedCount = 0
   for (const body of bodies) {
     if (body.isStatic) continue
     const { x, y } = body.position
     if (y > BOX_HEIGHT + 200 || x < -200 || x > BOX_WIDTH + 200) {
       Composite.remove(engine.world, body)
+      removedCount++
+      // 開発時に分かるように警告を出す
+      console.warn(`[物理] 箱の外に抜けた図形を除去しました (x=${x.toFixed(1)}, y=${y.toFixed(1)})`)
     }
   }
+  return removedCount
+}
+
+/**
+ * 育ち段階が変わった時に、物理ボディの半径を更新する。
+ *
+ * Matter.js 0.19 には Body.setRadius が存在しない。
+ * Body.scale(body, s, s) を使うと、頂点・circleRadius・質量・慣性
+ * までまとめて更新される（Body.scale の内部で Body.setMass /
+ * Body.setInertia が呼ばれる）。等倍率の scale なら円は円のまま。
+ *
+ * @param animal 動物
+ * @param newRadius 新しい半径
+ */
+export function applyGrowth(animal: AnimalBody, newRadius: number) {
+  const scale = newRadius / animal.radius
+  Body.scale(animal.body, scale, scale)
+  animal.radius = newRadius
 }
 
 export { Engine, Composite, Events }

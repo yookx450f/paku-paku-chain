@@ -32,6 +32,25 @@ export const SPECIES: SpeciesDef[] = [
 /** 落とした直後の待ち時間（秒） */
 export const DROP_COOLDOWN_SEC = 0.5
 
+/** T2 で使う数値（食べる・育つ・巣立ち） */
+export const ECOSYSTEM = {
+  /** 育つ倍率（半径） */
+  GROWTH_MULTIPLIER: 1.18,
+  /** 最大育ち段階 */
+  MAX_GROWTH_STAGE: 3,
+  /** 消化時間（秒）：育ち段階ごとの配列（1段階目〜3段階目） */
+  DIGESTION_TIME_SEC: [1.2, 1.8, 2.4],
+  /** 衝突判定の余裕（ゲーム内単位）。この値だけ中心間距離を減らして判定する */
+  COLLISION_TOLERANCE: 0.5,
+} as const
+
+/**
+ * 食べる判定に必要な接触時間（秒）。
+ * 食べる側と獲物がこの秒数だけ「続けて」触れていたら食べる。
+ * 途中で離れたら計測はリセットする。
+ */
+export const EAT_CONTACT_SECONDS = 0.2
+
 /** 上限の線：箱の高さに対する割合。下から測る（0.75 = 下から75%、上から25%）。 */
 export const LIMIT_LINE_FROM_BOTTOM_RATIO = 0.75
 
