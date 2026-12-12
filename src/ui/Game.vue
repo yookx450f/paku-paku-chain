@@ -33,12 +33,13 @@ import {
 import { createStockState, depositOrSwap, afterDrop, type StockState } from '../logic/stock'
 import { createScoreState, recordEat, recordGrow, recordFledge, type ScoreState } from '../logic/score'
 import { createGameOverState, updateGameOver, afterDropGameOver, type GameOverState } from '../logic/gameOver'
+import { getDifficultyLevel, DIFFICULTY_LEVELS, type DifficultyLevel } from '../logic/difficulty'
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 
 let engine: Matter.Engine | null = null
 let animals: AnimalBody[] = []
-const nextSpecies = ref<SpeciesDef>(pickNextSpecies([], Math.random).species)
+const nextSpecies = ref<SpeciesDef>(pickNextSpecies([], DIFFICULTY_LEVELS[0], Math.random).species)
 let guideX: number | null = null
 let cooldownUntil = 0
 let rafId = 0
@@ -49,6 +50,10 @@ let offsetX = 0
 let offsetY = 0
 let hudHeight = 53
 let escapedBodiesCount = 0
+let gameStartTime = 0
+const currentDifficulty = ref<DifficultyLevel>(DIFFICULTY_LEVELS[0])
+const showLevelUp = ref(false)
+const levelUpMessage = ref('')
 
 /** ストックの状態 */
 const stock = ref<StockState>(createStockState())
@@ -131,7 +136,7 @@ function drop() {
   
   // 次の動物を決める（救済ルールを適用）
   const tiers = animals.map((a) => a.state.species.tier)
-  const result = pickNextSpecies(tiers, Math.random)
+  const result = pickNextSpecies(tiers, currentDifficulty.value, Math.random)
   nextSpecies.value = result.species
 }
 
@@ -150,7 +155,11 @@ function restart() {
   gameOverState.value = createGameOverState()
   isGameOver.value = false
   isBlinking.value = false
-  nextSpecies.value = pickNextSpecies([], Math.random).species
+  gameStartTime = performance.now()
+  currentDifficulty.value = DIFFICULTY_LEVELS[0]
+  showLevelUp.value = false
+  levelUpMessage.value = ''
+  nextSpecies.value = pickNextSpecies([], DIFFICULTY_LEVELS[0], Math.random).species
   engine = createWorld().engine
 }
 
@@ -192,6 +201,18 @@ function loop(time: number) {
   if (dt > 100) dt = 100 // タブ復帰時などに急激に進まないようにする
 
   const now = performance.now()
+  
+  // 難易度段階の更新
+  const elapsedSeconds = (now - gameStartTime) / 1000
+  const newDifficulty = getDifficultyLevel(elapsedSeconds)
+  if (newDifficulty.level !== currentDifficulty.value.level) {
+    currentDifficulty.value = newDifficulty
+    showLevelUp.value = true
+    levelUpMessage.value = `Lv${newDifficulty.level}！`
+    setTimeout(() => {
+      showLevelUp.value = false
+    }, 1000)
+  }
 
   // 固定ステップで物理を進める（安定性のため）
   accumulator += dt
@@ -366,6 +387,7 @@ function loop(time: number) {
 
 onMounted(() => {
   engine = createWorld().engine
+  gameStartTime = performance.now()
   resize()
   window.addEventListener('resize', resize)
   rafId = requestAnimationFrame(loop)
@@ -410,6 +432,10 @@ onBeforeUnmount(() => {
         <span class="combo-label">コンボ</span>
         <span class="combo-value">{{ scoreState.combo }}</span>
       </div>
+      <div class="difficulty">
+        <span class="difficulty-label">Lv</span>
+        <span class="difficulty-value">{{ currentDifficulty.level }}</span>
+      </div>
       <button class="restart" type="button" @click="restart">リスタート</button>
     </div>
     <canvas
@@ -419,6 +445,9 @@ onBeforeUnmount(() => {
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
     ></canvas>
+    <div v-if="showLevelUp" class="level-up">
+      {{ levelUpMessage }}
+    </div>
     <div v-if="isGameOver" class="game-over">
       <div class="game-over-text">おしまい</div>
       <div class="game-over-score">点数: {{ scoreState.score }}</div>
@@ -522,6 +551,18 @@ onBeforeUnmount(() => {
   font-weight: bold;
 }
 
+.difficulty {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #e0e6ef;
+  font-size: 14px;
+}
+
+.difficulty-value {
+  font-weight: bold;
+}
+
 .restart {
   background: #3d4a63;
   color: #e0e6ef;
@@ -530,6 +571,41 @@ onBeforeUnmount(() => {
   padding: 8px 16px;
   font-size: 14px;
   cursor: pointer;
+}
+
+.level-up {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  background: rgba(255, 215, 0, 0.9);
+  color: #1e2430;
+  padding: 16px 32px;
+  border-radius: 12px;
+  font-size: 24px;
+  font-weight: bold;
+  text-align: center;
+  animation: levelUpFade 1s ease-out;
+}
+
+@keyframes levelUpFade {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.8);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.1);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.9);
+  }
 }
 
 .board {

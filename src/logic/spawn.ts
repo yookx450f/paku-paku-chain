@@ -1,4 +1,5 @@
-import { SPECIES, T3, type SpeciesDef } from '../game/constants'
+import { SPECIES, type SpeciesDef } from '../game/constants'
+import { type DifficultyLevel } from './difficulty'
 
 /**
  * 盤面上の動物の数を数える（種類ごとの匹数）。
@@ -26,14 +27,14 @@ export function countByTier(tiers: number[]): Map<number, number> {
  * @param tiers 盤面上の動物の段階の配列
  * @returns 救済が働くなら食べる側の段階（2〜5）、働かなければ null
  */
-export function findRescue(tiers: number[]): number | null {
+export function findRescue(tiers: number[], difficulty: DifficultyLevel): number | null {
   const counts = countByTier(tiers)
   // 下の段階（小さい動物側）から順にチェックする（優先順位）
   for (const species of SPECIES) {
     // タカ（5段階）は食べる側がいないので救済の対象外
     if (species.tier >= SPECIES.length) continue
     const count = counts.get(species.tier) ?? 0
-    if (count < T3.RESCUE_THRESHOLD) continue
+    if (count < difficulty.rescueThreshold) continue
     // それを食べる側（1つ上の段階）の匹数
     const predatorCount = counts.get(species.tier + 1) ?? 0
     if (predatorCount === 0) {
@@ -50,12 +51,12 @@ export function findRescue(tiers: number[]): number | null {
  * @param random 0以上1未満の乱数を返す関数
  * @returns 選ばれた種類
  */
-export function pickSpecies(random: () => number = Math.random): SpeciesDef {
-  const total = SPECIES.reduce((sum, s) => sum + s.rate, 0)
+export function pickSpecies(random: () => number = Math.random, difficulty: DifficultyLevel): SpeciesDef {
+  const total = difficulty.rates.reduce((sum, r) => sum + r, 0)
   let r = random() * total
-  for (const s of SPECIES) {
-    r -= s.rate
-    if (r < 0) return s
+  for (let i = 0; i < SPECIES.length; i++) {
+    r -= difficulty.rates[i]
+    if (r < 0) return SPECIES[i]
   }
   // 浮動小数の端数対策で最後の種類を返す
   return SPECIES[SPECIES.length - 1]
@@ -74,12 +75,13 @@ export function pickSpecies(random: () => number = Math.random): SpeciesDef {
  */
 export function pickNextSpecies(
   tiers: number[],
+  difficulty: DifficultyLevel,
   random: () => number = Math.random,
 ): { species: SpeciesDef; rescued: boolean } {
-  const rescueTier = findRescue(tiers)
+  const rescueTier = findRescue(tiers, difficulty)
   if (rescueTier !== null) {
     const species = SPECIES.find((s) => s.tier === rescueTier)!
     return { species, rescued: true }
   }
-  return { species: pickSpecies(random), rescued: false }
+  return { species: pickSpecies(random, difficulty), rescued: false }
 }
