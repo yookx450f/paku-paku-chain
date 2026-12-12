@@ -1,7 +1,7 @@
 import type Matter from 'matter-js'
 import { BOX_WIDTH, BOX_HEIGHT, LIMIT_LINE_FROM_BOTTOM_RATIO, BACKGROUND, GOLDEN } from './constants'
 import type { AnimalBody } from './physics'
-import { getAnimalImage, getImageCount } from './images'
+import { getAnimalImage, getImageCount, hasImage } from './images'
 
 /**
  * 星エフェクト（巣立ち・食べられた表現）。
@@ -154,9 +154,10 @@ export function render(
       ctx.drawImage(img, -a.radius, -a.radius, size, size)
       // 金色の絵がまだ無い動物は、通常の絵に金色の色味を重ねる
       // （金の鷹は golden-hawk.png がそのまま金色なので重ねない）
+      // 金色の絵（golden-{species}-1.png）がある動物は、絵だけを表示して色味を重ねない
       // 2026-12-12 修正：source-atop を使うと四角い範囲まで色が付いて見えるため、
       // 絵の形の部分だけに色味が付くように clip で絵の形に限定する
-      if (a.state.isGolden && a.name !== '金の鷹') {
+      if (a.state.isGolden && a.name !== '金の鷹' && !hasImage(a.name, true)) {
         ctx.save()
         // 絵の形にクリップを設定（円形ではなく絵の形に合わせる）
         ctx.beginPath()
