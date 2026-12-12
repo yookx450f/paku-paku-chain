@@ -196,7 +196,7 @@ function loop(time: number) {
 
     // 食べる処理
     const oldGrowthStage = predator.state.growthStage
-    const result = processEating(predator.state, prey.state.species.tier, now)
+    const result = processEating(predator.state, prey.state.growthStage, now)
 
     if (result.fledged) {
       // 巣立ち：食べる側が消える

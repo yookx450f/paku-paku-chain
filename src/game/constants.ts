@@ -49,7 +49,7 @@ export const ECOSYSTEM = {
  * 食べる側と獲物がこの秒数だけ「続けて」触れていたら食べる。
  * 途中で離れたら計測はリセットする。
  */
-export const EAT_CONTACT_SECONDS = 0.2
+export const EAT_CONTACT_SECONDS = 0.3
 
 /** 上限の線：箱の高さに対する割合。下から測る（0.75 = 下から75%、上から25%）。 */
 export const LIMIT_LINE_FROM_BOTTOM_RATIO = 0.75

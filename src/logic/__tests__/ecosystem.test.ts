@@ -302,7 +302,7 @@ describe('findNearestPrey: 最も近い獲物を選ぶ', () => {
   })
 })
 
-describe('食べる判定：0.2秒続けて触れていたら食べる', () => {
+describe('食べる判定：0.3秒続けて触れていたら食べる', () => {
   function createTestAnimal(x: number, y: number, radius: number, tier: number): AnimalBody {
     const species = SPECIES.find((s) => s.tier === tier)!
     const state = createAnimalState(species)
@@ -317,27 +317,27 @@ describe('食べる判定：0.2秒続けて触れていたら食べる', () => {
     }
   }
 
-  it('0.2秒未満の接触では食べない（経過時間が足りない）', () => {
+  it('0.3秒未満の接触では食べない（経過時間が足りない）', () => {
     const prey = createTestAnimal(3, 0, 4, 1) // ハエ（触れている）
 
     let tracker = createContactTracker()
-    // 0.1秒だけ触れている
+    // 0.2秒だけ触れている
     const r1 = updateContact(tracker, prey, 0)
     tracker = r1.tracker
-    const r2 = updateContact(tracker, prey, 100)
+    const r2 = updateContact(tracker, prey, 200)
     tracker = r2.tracker
 
-    expect(r2.elapsedMs).toBe(100)
+    expect(r2.elapsedMs).toBe(200)
     expect(isContactLongEnough(r2.elapsedMs)).toBe(false)
   })
 
-  it('0.2秒続けば食べる', () => {
+  it('0.3秒続けば食べる', () => {
     const prey = createTestAnimal(3, 0, 4, 1) // ハエ（触れている）
 
     let tracker = createContactTracker()
-    // 0.2秒（200ms）以上触れ続ける。フレーム間隔は 16ms 程度を想定。
+    // 0.3秒（300ms）以上触れ続ける。フレーム間隔は 16ms 程度を想定。
     let elapsed = 0
-    for (let t = 0; t <= 208; t += 16) {
+    for (let t = 0; t <= 308; t += 16) {
       const r = updateContact(tracker, prey, t)
       tracker = r.tracker
       elapsed = r.elapsedMs
@@ -351,27 +351,27 @@ describe('食べる判定：0.2秒続けて触れていたら食べる', () => {
     const prey = createTestAnimal(3, 0, 4, 1) // ハエ
 
     let tracker = createContactTracker()
-    // 0.15秒触れている
+    // 0.2秒触れている
     let r = updateContact(tracker, prey, 0)
     tracker = r.tracker
-    r = updateContact(tracker, prey, 150)
+    r = updateContact(tracker, prey, 200)
     tracker = r.tracker
-    expect(r.elapsedMs).toBe(150)
+    expect(r.elapsedMs).toBe(200)
 
     // 離れる（prey = null）→ リセット
-    r = updateContact(tracker, null, 200)
+    r = updateContact(tracker, null, 250)
     tracker = r.tracker
     expect(r.elapsedMs).toBe(0)
     expect(tracker.preyBody).toBeNull()
 
     // 再度触れても、0秒から測り直す
-    r = updateContact(tracker, prey, 250)
+    r = updateContact(tracker, prey, 300)
     tracker = r.tracker
     expect(r.elapsedMs).toBe(0)
 
-    // 0.1秒後
-    r = updateContact(tracker, prey, 350)
-    expect(r.elapsedMs).toBe(100)
+    // 0.2秒後
+    r = updateContact(tracker, prey, 500)
+    expect(r.elapsedMs).toBe(200)
     expect(isContactLongEnough(r.elapsedMs)).toBe(false)
   })
 
@@ -382,12 +382,12 @@ describe('食べる判定：0.2秒続けて触れていたら食べる', () => {
     let tracker = createContactTracker()
     let r = updateContact(tracker, prey1, 0)
     tracker = r.tracker
-    r = updateContact(tracker, prey1, 150)
+    r = updateContact(tracker, prey1, 200)
     tracker = r.tracker
-    expect(r.elapsedMs).toBe(150)
+    expect(r.elapsedMs).toBe(200)
 
     // 別の獲物に触れた → 0秒から測り直す
-    r = updateContact(tracker, prey2, 200)
+    r = updateContact(tracker, prey2, 250)
     expect(r.elapsedMs).toBe(0)
     expect(r.tracker.preyBody).toBe(prey2.body)
   })
@@ -406,13 +406,33 @@ describe('食べる判定：0.2秒続けて触れていたら食べる', () => {
     expect(before).toBe(0)
   })
 
-  it('EAT_CONTACT_SECONDS は 0.2 秒である', () => {
-    expect(EAT_CONTACT_SECONDS).toBe(0.2)
+  it('EAT_CONTACT_SECONDS は 0.3 秒である', () => {
+    expect(EAT_CONTACT_SECONDS).toBe(0.3)
   })
 
-  it('isContactLongEnough は境界値（200ms）で true になる', () => {
-    expect(isContactLongEnough(199)).toBe(false)
-    expect(isContactLongEnough(200)).toBe(true)
-    expect(isContactLongEnough(201)).toBe(true)
+  it('isContactLongEnough は境界値（300ms）で true になる', () => {
+    expect(isContactLongEnough(299)).toBe(false)
+    expect(isContactLongEnough(300)).toBe(true)
+    expect(isContactLongEnough(301)).toBe(true)
+  })
+})
+
+describe('消化時間の計算：全ての組み合わせで数値になる', () => {
+  it('食べる側×獲物の育ち段階の全組み合わせで消化時間が数値になる', () => {
+    // 食べる側の全段階（1〜3）× 獲物の全育ち段階（1〜3）
+    for (let predatorStage = 1; predatorStage <= 3; predatorStage++) {
+      for (let preyStage = 1; preyStage <= 3; preyStage++) {
+        const predator = createAnimalState(SPECIES[0]) // ハエ
+        predator.growthStage = predatorStage
+        
+        const result = processEating(predator, preyStage, 0)
+        
+        // 巣立ちでない場合、消化時間が数値になることを確認
+        if (!result.fledged) {
+          expect(result.newState.digestionEndTime).toBeGreaterThan(0)
+          expect(Number.isFinite(result.newState.digestionEndTime)).toBe(true)
+        }
+      }
+    }
   })
 })
