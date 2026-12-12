@@ -14,6 +14,92 @@ import {
 import { SPECIES, EAT_CONTACT_SECONDS } from '../../game/constants'
 import type { AnimalBody } from '../../game/physics'
 
+describe('金の鷹：タカが最大段階で食べると金の鷹になる', () => {
+  it('タカが最大段階（3）で食べると金の鷹になること', () => {
+    const hawk = SPECIES.find((s) => s.tier === 5)! // タカ
+    const state = createAnimalState(hawk)
+    // 最大段階まで育てる
+    state.growthStage = 3
+    // 食べる
+    const result = processEating(state, 4, 0) // ヘビを食べる
+    expect(result.turnedGolden).toBe(true)
+    expect(result.fledged).toBe(false)
+    expect(result.newState.isGolden).toBe(true)
+  })
+
+  it('金の鷹になったあとも盤面に残る（消えない）', () => {
+    const hawk = SPECIES.find((s) => s.tier === 5)! // タカ
+    const state = createAnimalState(hawk)
+    state.growthStage = 3
+    const result = processEating(state, 4, 0)
+    // fledged が false なので、呼び出し側では消さない
+    expect(result.fledged).toBe(false)
+  })
+
+  it('金の鷹は食べない（食べる側として機能しない）', () => {
+    const hawk = SPECIES.find((s) => s.tier === 5)! // タカ
+    const goldenState = createAnimalState(hawk)
+    goldenState.isGolden = true
+    // 金の鷹が processEating を呼んでも、何も起きない
+    const result = processEating(goldenState, 1, 0)
+    expect(result.grew).toBe(false)
+    expect(result.fledged).toBe(false)
+    expect(result.turnedGolden).toBe(false)
+  })
+
+  it('金の鷹は食べられない（findNearestPrey で除外される）', () => {
+    const hawk = SPECIES.find((s) => s.tier === 5)! // タカ
+    const goldenHawk = createAnimalState(hawk)
+    goldenHawk.isGolden = true
+
+    // 食べる側（タカ）と獲物（金の鷹）のテスト用 AnimalBody を作成
+    const predator: AnimalBody = {
+      body: { position: { x: 0, y: 0 } } as Matter.Body,
+      radius: 14.5,
+      color: hawk.color,
+      name: hawk.name,
+      state: createAnimalState(hawk),
+    }
+    const prey: AnimalBody = {
+      body: { position: { x: 10, y: 0 } } as Matter.Body,
+      radius: 14.5,
+      color: '#ffd700',
+      name: '金の鷹',
+      state: goldenHawk,
+    }
+
+    // 金の鷹は獲物として見つからない
+    const result = findNearestPrey(predator, [prey])
+    expect(result).toBeNull()
+  })
+
+  it('他の動物（カマキリ・トカゲ・ヘビ）の巣立ちは今までどおり星になって消える', () => {
+    // カマキリ（2段階）
+    const mantis = SPECIES.find((s) => s.tier === 2)!
+    const mantisState = createAnimalState(mantis)
+    mantisState.growthStage = 3
+    const mantisResult = processEating(mantisState, 1, 0)
+    expect(mantisResult.fledged).toBe(true)
+    expect(mantisResult.turnedGolden).toBe(false)
+
+    // トカゲ（3段階）
+    const lizard = SPECIES.find((s) => s.tier === 3)!
+    const lizardState = createAnimalState(lizard)
+    lizardState.growthStage = 3
+    const lizardResult = processEating(lizardState, 2, 0)
+    expect(lizardResult.fledged).toBe(true)
+    expect(lizardResult.turnedGolden).toBe(false)
+
+    // ヘビ（4段階）
+    const snake = SPECIES.find((s) => s.tier === 4)!
+    const snakeState = createAnimalState(snake)
+    snakeState.growthStage = 3
+    const snakeResult = processEating(snakeState, 3, 0)
+    expect(snakeResult.fledged).toBe(true)
+    expect(snakeResult.turnedGolden).toBe(false)
+  })
+})
+
 describe('AC-01: 食べる関係は「ちょうど1つ下の段階」だけ', () => {
   it('全ての組み合わせ（5種類×5種類）で、食べられるのは「ちょうど1つ下」だけであること', () => {
     for (const predator of SPECIES) {

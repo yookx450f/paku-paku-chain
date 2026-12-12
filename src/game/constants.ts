@@ -54,6 +54,16 @@ export const EAT_CONTACT_SECONDS = 0.3
 /** 上限の線：箱の高さに対する割合。下から測る（0.75 = 下から75%、上から25%）。 */
 export const LIMIT_LINE_FROM_BOTTOM_RATIO = 0.75
 
+/** 金の鷹で使う数値 */
+export const GOLDEN_EAGLE = {
+  /** 金の鷹になったときのボーナス点 */
+  BONUS_SCORE: 1600,
+  /** 金の鷹の色 */
+  COLOR: '#ffd700',
+  /** 金の鷹の表示名 */
+  NAME: '金の鷹',
+} as const
+
 /** T3 で使う数値（出現・救済・ストック・点数・コンボ・終了判定） */
 export const T3 = {
   /** 救済ルール：この匹数以上の種類が盤面にいたら救済の対象 */

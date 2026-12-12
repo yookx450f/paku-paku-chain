@@ -14,6 +14,8 @@ export interface AnimalState {
   isDigesting: boolean
   /** 消化終了時刻（performance.now() ベース、0なら消化中ではない） */
   digestionEndTime: number
+  /** 金の鷹かどうか（タカが最大段階で食べると true になる） */
+  isGolden: boolean
 }
 
 /**
@@ -39,13 +41,34 @@ export function processEating(
   state: AnimalState,
   preyGrowthStage: number,
   now: number,
-): { newState: AnimalState; grew: boolean; fledged: boolean } {
+): { newState: AnimalState; grew: boolean; fledged: boolean; turnedGolden: boolean } {
+  // 金の鷹は食べない（食べる側・獲物どちらの判定でも除外する前提。
+  // 呼び出し側で除外されているが、防御的に true を返さない）
+  if (state.isGolden) {
+    return {
+      newState: state,
+      grew: false,
+      fledged: false,
+      turnedGolden: false,
+    }
+  }
+
   // 最大段階（3）で食べる場合は巣立ち
   if (state.growthStage >= ECOSYSTEM.MAX_GROWTH_STAGE) {
+    // タカは巣立ちずみに「金の鷹」になって盤面に残る
+    if (state.species.tier === 5) {
+      return {
+        newState: { ...state, isGolden: true },
+        grew: false,
+        fledged: false,
+        turnedGolden: true,
+      }
+    }
     return {
       newState: state,
       grew: false,
       fledged: true,
+      turnedGolden: false,
     }
   }
 
@@ -62,9 +85,11 @@ export function processEating(
       growthStage: newGrowthStage,
       isDigesting: true,
       digestionEndTime: now + digestionTime,
+      isGolden: false,
     },
     grew,
     fledged: false,
+    turnedGolden: false,
   }
 }
 
@@ -133,13 +158,19 @@ export function areTouching(a: AnimalBody, b: AnimalBody): boolean {
  * @returns 食べるべき獲物（見つからなければ null）
  */
 export function findNearestPrey(predator: AnimalBody, preyList: AnimalBody[]): AnimalBody | null {
+  // 金の鷹は食べる側にも獲物にもならない
+  if (predator.state.isGolden) return null
+
   let nearest: AnimalBody | null = null
   let minDistance = Infinity
 
   for (const prey of preyList) {
     // 同じ動物は食べない
     if (predator.body === prey.body) continue
-    
+
+    // 金の鷹は食べられない
+    if (prey.state.isGolden) continue
+
     // 食べられる関係かチェック
     if (!canEat(predator.state.species.tier, prey.state.species.tier)) continue
     
@@ -172,6 +203,7 @@ export function createAnimalState(species: SpeciesDef): AnimalState {
     growthStage: 1,
     isDigesting: false,
     digestionEndTime: 0,
+    isGolden: false,
   }
 }
 

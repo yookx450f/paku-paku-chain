@@ -1,4 +1,4 @@
-import { T3 } from '../game/constants'
+import { T3, GOLDEN_EAGLE } from '../game/constants'
 
 /**
  * 点数とコンボの状態。
@@ -134,6 +134,21 @@ export function recordFledge(
   predatorTier: number,
 ): { state: ScoreState; bonus: number } {
   const bonus = fledgeBonus(predatorTier)
+  return {
+    state: { ...state, score: state.score + bonus },
+    bonus,
+  }
+}
+
+/**
+ * 金の鷹ボーナスを加える（コンボ倍率をかけない）。
+ * @param state 現在の状態
+ * @returns { state, bonus } 更新後の状態と入ったボーナス
+ */
+export function recordGoldenEagle(
+  state: ScoreState,
+): { state: ScoreState; bonus: number } {
+  const bonus = GOLDEN_EAGLE.BONUS_SCORE
   return {
     state: { ...state, score: state.score + bonus },
     bonus,
