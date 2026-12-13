@@ -115,38 +115,38 @@ describe('AC-04: 救済ルール', () => {
 
 describe('AC-04: 出現率の境界', () => {
   it('pickSpecies は乱数の値で種類が切り替わる境目を確認できる', () => {
-    // 出現率：ハエ45%、カマキリ30%、トカゲ17%、ヘビ6%、タカ2%
-    // 累積：ハエ [0, 0.45)、カマキリ [0.45, 0.75)、トカゲ [0.75, 0.92)、ヘビ [0.92, 0.98)、タカ [0.98, 1.0)
+    // 出現率：ハエ44%、カマキリ30%、トカゲ17%、ヘビ6%、タカ3%
+    // 累積：ハエ [0, 0.44)、カマキリ [0.44, 0.74)、トカゲ [0.74, 0.91)、ヘビ [0.91, 0.97)、タカ [0.97, 1.0)
     // 注意：pickSpecies は random() * total を使うので、
     // total = 100 の場合、random() の値がそのまま累積境界になる。
 
     // 乱数 0.0 → ハエ
     expect(pickSpecies(() => 0.0, DIFFICULTY_LEVELS[0]).tier).toBe(1)
-    // 乱数 0.44 → ハエ（境目の直前）
-    expect(pickSpecies(() => 0.44, DIFFICULTY_LEVELS[0]).tier).toBe(1)
-    // 乱数 0.45 → カマキリ（境目）
-    expect(pickSpecies(() => 0.45, DIFFICULTY_LEVELS[0]).tier).toBe(2)
-    // 乱数 0.74 → カマキリ（境目の直前）
-    expect(pickSpecies(() => 0.74, DIFFICULTY_LEVELS[0]).tier).toBe(2)
-    // 乱数 0.75 → トカゲ（境目）
-    expect(pickSpecies(() => 0.75, DIFFICULTY_LEVELS[0]).tier).toBe(3)
-    // 乱数 0.91 → トカゲ（境目の直前）
-    expect(pickSpecies(() => 0.91, DIFFICULTY_LEVELS[0]).tier).toBe(3)
-    // 乱数 0.92 → ヘビ（境目）
-    // 注意：浮動小数の端数で 0.92 がトカゲになる場合がある。
+    // 乱数 0.43 → ハエ（境目の直前）
+    expect(pickSpecies(() => 0.43, DIFFICULTY_LEVELS[0]).tier).toBe(1)
+    // 乱数 0.44 → カマキリ（境目）
+    expect(pickSpecies(() => 0.44, DIFFICULTY_LEVELS[0]).tier).toBe(2)
+    // 乱数 0.73 → カマキリ（境目の直前）
+    expect(pickSpecies(() => 0.73, DIFFICULTY_LEVELS[0]).tier).toBe(2)
+    // 乱数 0.74 → トカゲ（境目）
+    expect(pickSpecies(() => 0.74, DIFFICULTY_LEVELS[0]).tier).toBe(3)
+    // 乱数 0.90 → トカゲ（境目の直前）
+    expect(pickSpecies(() => 0.90, DIFFICULTY_LEVELS[0]).tier).toBe(3)
+    // 乱数 0.91 → ヘビ（境目）
+    // 注意：浮動小数の端数で 0.91 がトカゲになる場合がある。
     // pickSpecies の実装では r -= s.rate としており、
-    // 0.92 の場合は r = 0.92 - 0.45 - 0.30 - 0.17 = 0.0 となり、
+    // 0.91 の場合は r = 0.91 - 0.44 - 0.30 - 0.17 = 0.0 となり、
     // r < 0 ではないので次の種類（ヘビ）になる。
     // ただし、浮動小数の精度問題で境界値がずれる場合がある。
     // ここでは境界値の「直前」と「直後」を確認する。
-    expect(pickSpecies(() => 0.919, DIFFICULTY_LEVELS[0]).tier).toBe(3)
-    expect(pickSpecies(() => 0.921, DIFFICULTY_LEVELS[0]).tier).toBe(4)
-    // 乱数 0.97 → ヘビ（境目の直前）
-    expect(pickSpecies(() => 0.97, DIFFICULTY_LEVELS[0]).tier).toBe(4)
-    // 乱数 0.98 → タカ（境目）
+    expect(pickSpecies(() => 0.909, DIFFICULTY_LEVELS[0]).tier).toBe(3)
+    expect(pickSpecies(() => 0.911, DIFFICULTY_LEVELS[0]).tier).toBe(4)
+    // 乱数 0.96 → ヘビ（境目の直前）
+    expect(pickSpecies(() => 0.96, DIFFICULTY_LEVELS[0]).tier).toBe(4)
+    // 乱数 0.97 → タカ（境目）
     //同様に浮動小数の精度問題があるため、直前と直後を確認する
-    expect(pickSpecies(() => 0.979, DIFFICULTY_LEVELS[0]).tier).toBe(4)
-    expect(pickSpecies(() => 0.981, DIFFICULTY_LEVELS[0]).tier).toBe(5)
+    expect(pickSpecies(() => 0.969, DIFFICULTY_LEVELS[0]).tier).toBe(4)
+    expect(pickSpecies(() => 0.971, DIFFICULTY_LEVELS[0]).tier).toBe(5)
     // 乱数 0.99 → タカ
     expect(pickSpecies(() => 0.99, DIFFICULTY_LEVELS[0]).tier).toBe(5)
   })

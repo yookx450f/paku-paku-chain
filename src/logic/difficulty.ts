@@ -25,7 +25,7 @@ export const DIFFICULTY_LEVELS: DifficultyLevel[] = [
   {
     level: 1,
     startTime: 0,
-    rates: [45, 30, 17, 6, 2],
+    rates: [44, 30, 17, 6, 3],
     rescueThreshold: 6,
   },
   {

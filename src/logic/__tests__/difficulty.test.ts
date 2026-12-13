@@ -24,7 +24,7 @@ describe('難易度段階の境界', () => {
   })
 
   it('各段階の出現率が正しい', () => {
-    expect(DIFFICULTY_LEVELS[0].rates).toEqual([45, 30, 17, 6, 2])
+    expect(DIFFICULTY_LEVELS[0].rates).toEqual([44, 30, 17, 6, 3])
     expect(DIFFICULTY_LEVELS[1].rates).toEqual([40, 25, 20, 10, 5])
     expect(DIFFICULTY_LEVELS[2].rates).toEqual([34, 24, 22, 13, 7])
     expect(DIFFICULTY_LEVELS[3].rates).toEqual([28, 22, 24, 16, 10])
