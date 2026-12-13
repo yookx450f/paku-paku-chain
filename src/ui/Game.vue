@@ -92,6 +92,10 @@ const showRanking = ref(false)
 const showRankingSubmit = ref(false)
 /** ランキング登録済みか */
 const rankingSubmitted = ref(false)
+/** 「おしまい」画面が出てからの時刻（ms）。連打による誤操作を防ぐため、表示直後はボタンを押せないようにする */
+let gameOverShownAt = 0
+/** 「おしまい」画面のボタンが押せるか（表示から1秒間は押せない） */
+const gameOverButtonsReady = ref(false)
 
 /** 食べる側ごとの口向き（Body → 口向き状態） */
 const mouthFacings = new Map<Matter.Body, { angle: number }>()
@@ -208,6 +212,9 @@ function restart() {
   showRanking.value = false
   showRankingSubmit.value = false
   rankingSubmitted.value = false
+  // 「おしまい」画面の状態もリセット
+  gameOverShownAt = 0
+  gameOverButtonsReady.value = false
   // AudioContext を解放（鳴っている音を止める）
   disposeAudio()
 }
@@ -473,9 +480,18 @@ function loop(time: number) {
   gameOverState.value = gameOverResult.state
   isBlinking.value = gameOverResult.blinking
   if (gameOverResult.state.gameOver) {
+    if (!isGameOver.value) {
+      // 「おしまい」画面を初めて出した瞬間を記録する
+      gameOverShownAt = now
+      gameOverButtonsReady.value = false
+    }
     isGameOver.value = true
     // 効果音：終了
     playGameOver()
+    // 表示から1秒間はボタンを押せないようにする（連打による誤操作防止）
+    if (!gameOverButtonsReady.value && now - gameOverShownAt >= 1000) {
+      gameOverButtonsReady.value = true
+    }
   }
 
   // 星エフェクトの更新（期限切れを除去）
@@ -606,10 +622,23 @@ onBeforeUnmount(() => {
     <div v-if="isGameOver" class="game-over">
       <div class="game-over-text">おしまい</div>
       <div class="game-over-score">点数: {{ scoreState.score }}</div>
-      <button v-if="!rankingSubmitted" class="game-over-ranking" type="button" @click="showRankingSubmitDialog">
+      <button
+        v-if="!rankingSubmitted"
+        class="game-over-ranking"
+        type="button"
+        :disabled="!gameOverButtonsReady"
+        @click="showRankingSubmitDialog"
+      >
         ランキングに登録
       </button>
-      <button class="game-over-restart" type="button" @click="restart">もう一度あそぶ</button>
+      <button
+        class="game-over-restart"
+        type="button"
+        :disabled="!gameOverButtonsReady"
+        @click="restart"
+      >
+        登録せずにもう一度あそぶ
+      </button>
     </div>
     <Ranking v-if="showRanking" @close="hideRankingList" />
     <RankingSubmit
@@ -897,6 +926,7 @@ onBeforeUnmount(() => {
   border-radius: 12px;
   text-align: center;
   color: #e0e6ef;
+  width: min(360px, 90vw);
 }
 
 .game-over-text {
@@ -923,6 +953,11 @@ onBeforeUnmount(() => {
   width: 100%;
 }
 
+.game-over-ranking:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .game-over-restart {
   background: #3d4a63;
   color: #e0e6ef;
@@ -931,5 +966,30 @@ onBeforeUnmount(() => {
   padding: 12px 24px;
   font-size: 16px;
   cursor: pointer;
+  display: block;
+  width: 100%;
+}
+
+.game-over-restart:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* スマートフォン縦画面での押しやすさ */
+@media (max-width: 768px) {
+  .game-over {
+    padding: 20px;
+    width: 90vw;
+  }
+
+  .game-over-text {
+    font-size: 22px;
+  }
+
+  .game-over-ranking,
+  .game-over-restart {
+    padding: 14px 24px;
+    font-size: 16px;
+  }
 }
 </style>

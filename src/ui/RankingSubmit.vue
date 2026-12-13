@@ -96,7 +96,7 @@ async function handleSubmit() {
   padding: 24px;
   border-radius: 12px;
   color: #e0e6ef;
-  max-width: 90vw;
+  width: min(400px, 92vw);
 }
 
 .submit-header {
@@ -164,7 +164,7 @@ async function handleSubmit() {
   color: #e0e6ef;
   border: none;
   border-radius: 8px;
-  padding: 12px 24px;
+  padding: 14px 24px;
   font-size: 16px;
   cursor: pointer;
 }
@@ -182,5 +182,26 @@ async function handleSubmit() {
 
 .message.error {
   color: #ff6b6b;
+}
+
+/* スマートフォン縦画面での押しやすさ */
+@media (max-width: 768px) {
+  .ranking-submit {
+    padding: 20px;
+    width: 92vw;
+  }
+
+  .submit-header h3 {
+    font-size: 16px;
+  }
+
+  .form-group input {
+    font-size: 16px;
+  }
+
+  .submit-btn {
+    padding: 14px 24px;
+    font-size: 16px;
+  }
 }
 </style>
