@@ -356,18 +356,19 @@ export function findTouchingPrey(predator: AnimalBody, preyList: AnimalBody[]): 
  *
  * 背景：
  * - 判定側の mouthAngle は「向かって右 = 0」の世界角度。
- * - 左向きの絵は左右反転（scaleX(-1)）で表示するため、
- *   そのまま mouthAngle で回転すると上下が反転して逆さまに見える。
- * - 左右反転した絵を回転させる場合、回転角度の符号を反転する必要がある。
+ * - 絵の元画像は口が右向き。左向き表示は左右反転（scaleX(-1)）で作る。
+ * - 左右反転した絵を回転角 φ で回すと、口の向きは φ + π になる。
+ *   口を mouthAngle の方向へ向けたいので、φ = mouthAngle + π とする。
+ *   （φ = mouthAngle - π でも同じ向き。2π の差。）
  *
  * 変換ルール：
  * - 右向き（isLeft=false）：rotation = mouthAngle（今までどおり）
- * - 左向き（isLeft=true）：rotation = -mouthAngle（符号を反転）
+ * - 左向き（isLeft=true）：rotation = mouthAngle + π
  *
  * @param mouthAngle 口向き（ラジアン、向かって右 = 0）
  * @param isLeft 左向きかどうか
  * @returns 絵の回転角（ラジアン）
  */
 export function calculateDisplayRotation(mouthAngle: number, isLeft: boolean): number {
-  return isLeft ? -mouthAngle : mouthAngle
+  return isLeft ? mouthAngle + Math.PI : mouthAngle
 }

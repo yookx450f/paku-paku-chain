@@ -145,7 +145,7 @@ export function render(
       const mouthAngle = a.state.mouthAngle
       const isLeftFacing = a.state.facing.isLeft
       
-      // 表示回転角を計算（左向きは符号を反転して逆さまになるのを防ぐ）
+      // 表示回転角を計算（左向きは mouthAngle + π で口の向きを合わせる）
       const displayRotation = calculateDisplayRotation(mouthAngle, isLeftFacing)
       
       ctx.save()

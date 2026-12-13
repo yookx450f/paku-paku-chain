@@ -764,7 +764,7 @@ describe('左向き時の口向き更新（2026-12-13 修正）', () => {
   })
 })
 
-describe('表示変換：calculateDisplayRotation（2026-12-13 追加）', () => {
+describe('表示変換：calculateDisplayRotation（2026-12-13 修正）', () => {
   it('右向き：mouthAngle をそのまま返す（今までどおり）', () => {
     expect(calculateDisplayRotation(0, false)).toBe(0)
     expect(calculateDisplayRotation(Math.PI / 2, false)).toBeCloseTo(Math.PI / 2, 5)
@@ -772,31 +772,34 @@ describe('表示変換：calculateDisplayRotation（2026-12-13 追加）', () =>
     expect(calculateDisplayRotation(Math.PI, false)).toBeCloseTo(Math.PI, 5)
   })
 
-  it('左向き・正面（口が左）：絵が逆さまにならない', () => {
+  it('左向き・正面（mouthAngle = π）：表示回転角は 2π（= 0 と等価）', () => {
     // 左向きの動物は mouthAngle = π（左を向く）
-    // 表示回転角は -π になるが、左右反転と組み合わせることで正しく表示される
+    // 表示回転角は mouthAngle + π = 2π（0 と等価）
     const rotation = calculateDisplayRotation(Math.PI, true)
-    expect(rotation).toBeCloseTo(-Math.PI, 5)
-    // -π と π は同じ方向なので、絵は逆さまにならない
-    expect(Math.abs(rotation)).toBeCloseTo(Math.PI, 5)
+    expect(rotation).toBeCloseTo(2 * Math.PI, 5)
+    // 2π と 0 は同じ方向なので、絵は逆さまにならない
+    expect(rotation % (2 * Math.PI)).toBeCloseTo(0, 5)
   })
 
-  it('左向きで口が右を向くときの変換が正しい', () => {
-    // 左向きの動物で、口が右（0）を向いている
-    const rotation = calculateDisplayRotation(0, true)
-    expect(rotation).toBeCloseTo(0, 5)
-  })
-
-  it('左向きで口が上を向くときの変換が正しい', () => {
+  it('左向きで口が上（mouthAngle = -π/2）：表示回転角は π/2', () => {
     // 左向きの動物で、口が上（-π/2）を向いている
+    // 表示回転角は mouthAngle + π = -π/2 + π = π/2
     const rotation = calculateDisplayRotation(-Math.PI / 2, true)
     expect(rotation).toBeCloseTo(Math.PI / 2, 5)
   })
 
-  it('左向きで口が下を向くときの変換が正しい', () => {
+  it('左向きで口が下（mouthAngle = π/2）：表示回転角は 3π/2', () => {
     // 左向きの動物で、口が下（π/2）を向いている
+    // 表示回転角は mouthAngle + π = π/2 + π = 3π/2
     const rotation = calculateDisplayRotation(Math.PI / 2, true)
-    expect(rotation).toBeCloseTo(-Math.PI / 2, 5)
+    expect(rotation).toBeCloseTo(3 * Math.PI / 2, 5)
+  })
+
+  it('左向きで口が右（mouthAngle = 0）：表示回転角は π', () => {
+    // 左向きの動物で、口が右（0）を向いている
+    // 表示回転角は mouthAngle + π = 0 + π = π
+    const rotation = calculateDisplayRotation(0, true)
+    expect(rotation).toBeCloseTo(Math.PI, 5)
   })
 
   it('右向きの変換が今までどおりであること', () => {
