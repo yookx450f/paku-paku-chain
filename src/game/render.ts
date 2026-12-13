@@ -1,7 +1,7 @@
 import type Matter from 'matter-js'
 import { BOX_WIDTH, BOX_HEIGHT, LIMIT_LINE_FROM_BOTTOM_RATIO, BACKGROUND, GOLDEN } from './constants'
 import type { AnimalBody } from './physics'
-import { getAnimalImage, getImageCount, hasImage } from './images'
+import { getAnimalImage, hasImage } from './images'
 import { calculateDisplayRotation } from '../logic/ecosystem'
 
 /**
@@ -217,17 +217,14 @@ export function render(
       }
     }
 
-    // 消化中のZzz表示（3枚目の絵が無い動物の場合）
+    // 消化中のZzz表示（寝ている絵の有無にかかわらず表示）
     if (a.state.isDigesting) {
-      const imageCount = getImageCount(a.name, a.state.isGolden)
-      if (imageCount < 3) {
-        const zzzY = y - a.radius - 6
-        ctx.fillStyle = '#ffffff'
-        ctx.font = `${Math.max(2, a.radius * 0.6)}px sans-serif`
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
-        ctx.fillText('Zzz', x, zzzY)
-      }
+      const zzzY = y - a.radius - 6
+      ctx.fillStyle = '#ffffff'
+      ctx.font = `${Math.max(2, a.radius * 0.6)}px sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('Zzz', x, zzzY)
     }
 
     // 食べようとしている獲物の表示（破線＋吹き出し）
