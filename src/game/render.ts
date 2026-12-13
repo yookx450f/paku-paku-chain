@@ -2,6 +2,7 @@ import type Matter from 'matter-js'
 import { BOX_WIDTH, BOX_HEIGHT, LIMIT_LINE_FROM_BOTTOM_RATIO, BACKGROUND, GOLDEN } from './constants'
 import type { AnimalBody } from './physics'
 import { getAnimalImage, getImageCount, hasImage } from './images'
+import { calculateDisplayRotation } from '../logic/ecosystem'
 
 /**
  * 星エフェクト（巣立ち・食べられた表現）。
@@ -144,9 +145,12 @@ export function render(
       const mouthAngle = a.state.mouthAngle
       const isLeftFacing = a.state.facing.isLeft
       
+      // 表示回転角を計算（左向きは符号を反転して逆さまになるのを防ぐ）
+      const displayRotation = calculateDisplayRotation(mouthAngle, isLeftFacing)
+      
       ctx.save()
       ctx.translate(x, y)
-      ctx.rotate(mouthAngle)
+      ctx.rotate(displayRotation)
       // 左向きの動物は絵を左右反転して表示（2026-12-12 追加）
       if (isLeftFacing) {
         ctx.scale(-1, 1)

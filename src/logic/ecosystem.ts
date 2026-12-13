@@ -350,3 +350,24 @@ export function updateMouthFacing(
 export function findTouchingPrey(predator: AnimalBody, preyList: AnimalBody[]): AnimalBody | null {
   return findNearestPrey(predator, preyList)
 }
+
+/**
+ * 口向き（mouthAngle）から絵の表示回転角を計算する純粋関数（2026-12-13 追加）。
+ *
+ * 背景：
+ * - 判定側の mouthAngle は「向かって右 = 0」の世界角度。
+ * - 左向きの絵は左右反転（scaleX(-1)）で表示するため、
+ *   そのまま mouthAngle で回転すると上下が反転して逆さまに見える。
+ * - 左右反転した絵を回転させる場合、回転角度の符号を反転する必要がある。
+ *
+ * 変換ルール：
+ * - 右向き（isLeft=false）：rotation = mouthAngle（今までどおり）
+ * - 左向き（isLeft=true）：rotation = -mouthAngle（符号を反転）
+ *
+ * @param mouthAngle 口向き（ラジアン、向かって右 = 0）
+ * @param isLeft 左向きかどうか
+ * @returns 絵の回転角（ラジアン）
+ */
+export function calculateDisplayRotation(mouthAngle: number, isLeft: boolean): number {
+  return isLeft ? -mouthAngle : mouthAngle
+}

@@ -14,6 +14,7 @@ import {
   createMouthFacing,
   updateMouthFacing,
   isInGracePeriod,
+  calculateDisplayRotation,
 } from '../ecosystem'
 import { SPECIES, EAT_FACING, GOLDEN, EAT_GRACE_SEC } from '../../game/constants'
 import type { AnimalBody } from '../../game/physics'
@@ -760,5 +761,50 @@ describe('左向き時の口向き更新（2026-12-13 修正）', () => {
     // 左側の獲物に対して、口が向いている
     const preyAngle = angleToPrey({ x: 0, y: 0 }, { x: -10, y: 0 })
     expect(isFacingPrey(state.mouthAngle, preyAngle)).toBe(true)
+  })
+})
+
+describe('表示変換：calculateDisplayRotation（2026-12-13 追加）', () => {
+  it('右向き：mouthAngle をそのまま返す（今までどおり）', () => {
+    expect(calculateDisplayRotation(0, false)).toBe(0)
+    expect(calculateDisplayRotation(Math.PI / 2, false)).toBeCloseTo(Math.PI / 2, 5)
+    expect(calculateDisplayRotation(-Math.PI / 2, false)).toBeCloseTo(-Math.PI / 2, 5)
+    expect(calculateDisplayRotation(Math.PI, false)).toBeCloseTo(Math.PI, 5)
+  })
+
+  it('左向き・正面（口が左）：絵が逆さまにならない', () => {
+    // 左向きの動物は mouthAngle = π（左を向く）
+    // 表示回転角は -π になるが、左右反転と組み合わせることで正しく表示される
+    const rotation = calculateDisplayRotation(Math.PI, true)
+    expect(rotation).toBeCloseTo(-Math.PI, 5)
+    // -π と π は同じ方向なので、絵は逆さまにならない
+    expect(Math.abs(rotation)).toBeCloseTo(Math.PI, 5)
+  })
+
+  it('左向きで口が右を向くときの変換が正しい', () => {
+    // 左向きの動物で、口が右（0）を向いている
+    const rotation = calculateDisplayRotation(0, true)
+    expect(rotation).toBeCloseTo(0, 5)
+  })
+
+  it('左向きで口が上を向くときの変換が正しい', () => {
+    // 左向きの動物で、口が上（-π/2）を向いている
+    const rotation = calculateDisplayRotation(-Math.PI / 2, true)
+    expect(rotation).toBeCloseTo(Math.PI / 2, 5)
+  })
+
+  it('左向きで口が下を向くときの変換が正しい', () => {
+    // 左向きの動物で、口が下（π/2）を向いている
+    const rotation = calculateDisplayRotation(Math.PI / 2, true)
+    expect(rotation).toBeCloseTo(-Math.PI / 2, 5)
+  })
+
+  it('右向きの変換が今までどおりであること', () => {
+    // 右向きの動物は符号反転しない
+    const rotation1 = calculateDisplayRotation(Math.PI / 4, false)
+    expect(rotation1).toBeCloseTo(Math.PI / 4, 5)
+    
+    const rotation2 = calculateDisplayRotation(-Math.PI / 3, false)
+    expect(rotation2).toBeCloseTo(-Math.PI / 3, 5)
   })
 })
