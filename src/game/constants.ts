@@ -22,8 +22,8 @@ export interface SpeciesDef {
 }
 
 export const SPECIES: SpeciesDef[] = [
-  { tier: 1, name: 'ハエ', radius: 4, rate: 0.4, color: '#8d99ae' },
-  { tier: 2, name: 'カマキリ', radius: 6, rate: 0.25, color: '#7cb518' },
+  { tier: 1, name: 'ハエ', radius: 4.4, rate: 0.4, color: '#8d99ae' },
+  { tier: 2, name: 'カマキリ', radius: 6.6, rate: 0.25, color: '#7cb518' },
   { tier: 3, name: 'トカゲ', radius: 8.5, rate: 0.2, color: '#3d9970' },
   { tier: 4, name: 'ヘビ', radius: 11, rate: 0.1, color: '#9b5de5' },
   { tier: 5, name: 'タカ', radius: 14.5, rate: 0.05, color: '#b5651d' },

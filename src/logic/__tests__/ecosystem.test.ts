@@ -287,10 +287,10 @@ describe('AC-03: 消化中は次を食べない', () => {
 
 describe('calculateRadius', () => {
   it('育ち段階に応じて半径が計算される', () => {
-    const species = SPECIES[0] // ハエ（半径4）
-    expect(calculateRadius(species, 1)).toBe(4)
-    expect(calculateRadius(species, 2)).toBeCloseTo(4 * 1.18, 5)
-    expect(calculateRadius(species, 3)).toBeCloseTo(4 * 1.18 * 1.18, 5)
+    const species = SPECIES[0] // ハエ（半径4.4）
+    expect(calculateRadius(species, 1)).toBe(4.4)
+    expect(calculateRadius(species, 2)).toBeCloseTo(4.4 * 1.18, 5)
+    expect(calculateRadius(species, 3)).toBeCloseTo(4.4 * 1.18 * 1.18, 5)
   })
 
   it('金色の動物は最大段階より一段大きい半径になる', () => {
@@ -308,7 +308,7 @@ describe('calculateRadius', () => {
 
 describe('育ち段階と半径の反映', () => {
   it('1回食べたら育ち段階が2になり、半径が基本半径×1.18になること', () => {
-    const species = SPECIES[0] // ハエ（半径4）
+    const species = SPECIES[0] // ハエ（半径4.4）
     const state = createAnimalState(species)
     
     // 1匹を食べる
@@ -318,11 +318,11 @@ describe('育ち段階と半径の反映', () => {
     
     // 半径が基本半径×1.18になること
     const radius = calculateRadius(species, result.newState.growthStage)
-    expect(radius).toBeCloseTo(4 * 1.18, 5)
+    expect(radius).toBeCloseTo(4.4 * 1.18, 5)
   })
   
   it('2回食べたら育ち段階が3になり、半径が基本半径×1.18^2になること', () => {
-    const species = SPECIES[0] // ハエ（半径4）
+    const species = SPECIES[0] // ハエ（半径4.4）
     const state = createAnimalState(species)
     
     // 1回目
@@ -333,11 +333,11 @@ describe('育ち段階と半径の反映', () => {
     
     // 半径が基本半径×1.18^2になること
     const radius = calculateRadius(species, result2.newState.growthStage)
-    expect(radius).toBeCloseTo(4 * 1.18 * 1.18, 5)
+    expect(radius).toBeCloseTo(4.4 * 1.18 * 1.18, 5)
   })
   
   it('最大段階（3）で食べると金色になること', () => {
-    const species = SPECIES[0] // ハエ（半径4）
+    const species = SPECIES[0] // ハエ（半径4.4）
     const state = createAnimalState(species)
     
     // 1回目：段階2
