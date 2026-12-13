@@ -12,6 +12,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
   submitted: []
+  failed: []
 }>()
 
 const name = ref('')
@@ -44,13 +45,11 @@ async function handleSubmit() {
   if (result.success) {
     // 名前を端末に保存
     localStorage.setItem(STORAGE_KEY, name.value)
-    message.value = '登録しました！'
-    setTimeout(() => {
-      emit('submitted')
-      emit('close')
-    }, 1500)
+    emit('submitted')
+    emit('close')
   } else {
     message.value = result.message || '登録に失敗しました'
+    emit('failed')
   }
 }
 </script>

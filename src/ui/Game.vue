@@ -93,6 +93,10 @@ const showRanking = ref(false)
 const showRankingSubmit = ref(false)
 /** ランキング登録済みか */
 const rankingSubmitted = ref(false)
+/** ランキング登録失敗か */
+const rankingFailed = ref(false)
+/** ランキング登録結果画面を表示するか */
+const showRankingResult = ref(false)
 /** 「おしまい」画面が出てからの時刻（ms）。連打による誤操作を防ぐため、表示直後はボタンを押せないようにする */
 let gameOverShownAt = 0
 /** 「おしまい」画面のボタンが押せるか（表示から1秒間は押せない） */
@@ -216,6 +220,8 @@ function restart() {
   showRanking.value = false
   showRankingSubmit.value = false
   rankingSubmitted.value = false
+  rankingFailed.value = false
+  showRankingResult.value = false
   // 「おしまい」画面の状態もリセット
   gameOverShownAt = 0
   gameOverButtonsReady.value = false
@@ -263,6 +269,21 @@ function hideRankingSubmitDialog() {
 
 function onRankingSubmitted() {
   rankingSubmitted.value = true
+  showRankingResult.value = true
+}
+
+function onRankingFailed() {
+  rankingFailed.value = true
+  showRankingResult.value = true
+}
+
+function closeRankingResult() {
+  showRankingResult.value = false
+}
+
+function showRankingFromResult() {
+  showRankingResult.value = false
+  showRanking.value = true
 }
 
 function onPointerDown(e: PointerEvent) {
@@ -624,7 +645,7 @@ onBeforeUnmount(() => {
     <div v-if="showLevelUp" class="level-up">
       {{ levelUpMessage }}
     </div>
-    <div v-if="isGameOver" class="game-over">
+    <div v-if="isGameOver && !showRankingResult" class="game-over">
       <div class="game-over-text">おしまい</div>
       <div class="game-over-score">点数: {{ scoreState.score }}</div>
       <button
@@ -642,8 +663,29 @@ onBeforeUnmount(() => {
         :disabled="!gameOverButtonsReady"
         @click="restart"
       >
-        登録せずにもう一度あそぶ
+        {{ rankingSubmitted ? 'もう一度あそぶ' : '登録せずにもう一度あそぶ' }}
       </button>
+    </div>
+    <div v-if="showRankingResult" class="ranking-result">
+      <div v-if="rankingSubmitted" class="ranking-result-success">
+        <div class="ranking-result-text">🎉 ランキングに登録しました！</div>
+        <div class="ranking-result-score">点数: {{ scoreState.score }}</div>
+        <button class="ranking-result-btn" type="button" @click="showRankingFromResult">
+          ランキングを見る
+        </button>
+        <button class="ranking-result-btn" type="button" @click="restart">
+          もう一度あそぶ
+        </button>
+      </div>
+      <div v-else-if="rankingFailed" class="ranking-result-failed">
+        <div class="ranking-result-text">😢 ランキングの登録に失敗しました</div>
+        <button class="ranking-result-btn" type="button" @click="showRankingSubmitDialog">
+          もう一度登録する
+        </button>
+        <button class="ranking-result-btn" type="button" @click="closeRankingResult">
+          登録せずに進む
+        </button>
+      </div>
     </div>
     <Ranking v-if="showRanking" @close="hideRankingList" />
     <RankingSubmit
@@ -653,6 +695,7 @@ onBeforeUnmount(() => {
       :level="currentDifficulty.level"
       @close="hideRankingSubmitDialog"
       @submitted="onRankingSubmitted"
+      @failed="onRankingFailed"
     />
   </div>
 </template>
@@ -1005,6 +1048,65 @@ onBeforeUnmount(() => {
 
   .game-over-ranking,
   .game-over-restart {
+    padding: 14px 24px;
+    font-size: 16px;
+  }
+}
+
+.ranking-result {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  background: rgba(30, 36, 48, 0.95);
+  padding: 24px;
+  border-radius: 12px;
+  text-align: center;
+  color: #e0e6ef;
+  width: min(360px, 90vw);
+}
+
+.ranking-result-text {
+  font-size: 20px;
+  font-weight: bold;
+  margin-bottom: 16px;
+}
+
+.ranking-result-score {
+  font-size: 16px;
+  margin-bottom: 16px;
+  color: #8d99ae;
+}
+
+.ranking-result-btn {
+  background: #3d4a63;
+  color: #e0e6ef;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 24px;
+  font-size: 16px;
+  cursor: pointer;
+  display: block;
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.ranking-result-btn:last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 768px) {
+  .ranking-result {
+    padding: 20px;
+    width: 90vw;
+  }
+
+  .ranking-result-text {
+    font-size: 18px;
+  }
+
+  .ranking-result-btn {
     padding: 14px 24px;
     font-size: 16px;
   }
