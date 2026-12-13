@@ -657,6 +657,8 @@ onBeforeUnmount(() => {
     padding: 6px 8px;
     gap: 6px;
     font-size: 12px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
   }
   
   .next,
@@ -667,6 +669,7 @@ onBeforeUnmount(() => {
   .difficulty {
     font-size: 12px;
     gap: 4px;
+    flex-shrink: 0;
   }
   
   .next-image,
@@ -681,6 +684,11 @@ onBeforeUnmount(() => {
   }
   
   .restart {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+  
+  .ranking-btn {
     padding: 6px 12px;
     font-size: 12px;
   }
