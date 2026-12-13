@@ -582,6 +582,7 @@ onBeforeUnmount(() => {
         />
         <span v-else-if="stock.stored" class="stock-dot" :style="{ background: stock.stored.color }"></span>
         <span v-else class="stock-empty">空</span>
+        <span v-if="stock.stored" class="stock-name">{{ stock.stored.name }}</span>
         <button
           class="stock-btn"
           type="button"
@@ -742,6 +743,12 @@ onBeforeUnmount(() => {
   font-size: 14px;
 }
 
+.next-name {
+  display: inline-block;
+  min-width: 4em;
+  text-align: left;
+}
+
 .next-image {
   width: 24px;
   height: 24px;
@@ -761,6 +768,12 @@ onBeforeUnmount(() => {
   gap: 8px;
   color: #1e2430;
   font-size: 14px;
+}
+
+.stock-name {
+  display: inline-block;
+  min-width: 4em;
+  text-align: left;
 }
 
 .stock-image {
