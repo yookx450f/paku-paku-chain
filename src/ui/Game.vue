@@ -657,8 +657,7 @@ onBeforeUnmount(() => {
     padding: 6px 8px;
     gap: 6px;
     font-size: 12px;
-    flex-wrap: nowrap;
-    overflow-x: auto;
+    flex-wrap: wrap;
   }
   
   .next,
@@ -681,16 +680,19 @@ onBeforeUnmount(() => {
   .stock-btn {
     padding: 3px 6px;
     font-size: 11px;
+    white-space: nowrap;
   }
   
   .restart {
     padding: 6px 12px;
     font-size: 12px;
+    white-space: nowrap;
   }
   
   .ranking-btn {
     padding: 6px 12px;
     font-size: 12px;
+    white-space: nowrap;
   }
   
   .sound-toggle {
@@ -753,6 +755,7 @@ onBeforeUnmount(() => {
   padding: 4px 8px;
   font-size: 12px;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .stock-btn:disabled {
@@ -816,6 +819,7 @@ onBeforeUnmount(() => {
   padding: 8px 16px;
   font-size: 14px;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .ranking-btn {
@@ -826,6 +830,7 @@ onBeforeUnmount(() => {
   padding: 8px 16px;
   font-size: 14px;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .sound-toggle {
