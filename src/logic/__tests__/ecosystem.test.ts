@@ -617,3 +617,148 @@ describe('動物の向き（2026-12-12 追加）', () => {
     expect(state.mouthAngle).toBeCloseTo(0, 5)
   })
 })
+
+describe('左向き時の口向き更新（2026-12-13 修正）', () => {
+  it('左向きの動物は消化中も正面（左）を向く', () => {
+    // 左向きの動物で、口が右（0）を向いている状態から開始
+    const facing = { angle: 0 }
+    // 消化中で、左向き（isLeftFacing=true）
+    const updated = updateMouthFacing(facing, null, true, 0.1, true)
+    // 正面（π）へ向かう。0.1秒×300度/秒=30度なので、まだ0-30度=-30度（最短回転）
+    expect(updated.angle).toBeCloseTo(-(300 * Math.PI) / 180 * 0.1, 5)
+  })
+
+  it('左向きの動物は獲物がいなければ正面（左）へ戻る', () => {
+    // 左向きの動物で、口が右（0）を向いている状態から開始
+    const facing = { angle: 0 }
+    // 獲物なし、左向き（isLeftFacing=true）
+    const updated = updateMouthFacing(facing, null, false, 0.1, true)
+    // 正面（π）へ向かう。0.1秒×300度/秒=30度なので、まだ0-30度=-30度（最短回転）
+    expect(updated.angle).toBeCloseTo(-(300 * Math.PI) / 180 * 0.1, 5)
+  })
+
+  it('右向きの動物は消化中も正面（右）を向く', () => {
+    // 右向きの動物で、口が左（π）を向いている状態から開始
+    const facing = { angle: Math.PI }
+    // 消化中で、右向き（isLeftFacing=false）
+    const updated = updateMouthFacing(facing, null, true, 0.1, false)
+    // 正面（0）へ向かう。0.1秒×300度/秒=30度なので、まだπ-30度
+    expect(updated.angle).toBeCloseTo(Math.PI - (300 * Math.PI) / 180 * 0.1, 5)
+  })
+
+  it('右向きの動物は獲物がいなければ正面（右）へ戻る', () => {
+    // 右向きの動物で、口が左（π）を向いている状態から開始
+    const facing = { angle: Math.PI }
+    // 獲物なし、右向き（isLeftFacing=false）
+    const updated = updateMouthFacing(facing, null, false, 0.1, false)
+    // 正面（0）へ向かう。0.1秒×300度/秒=30度なので、まだπ-30度
+    expect(updated.angle).toBeCloseTo(Math.PI - (300 * Math.PI) / 180 * 0.1, 5)
+  })
+
+  it('左向きの動物が左側の獲物を食べる', () => {
+    // 左向きの動物（口が左を向いている）
+    const state = createAnimalState(SPECIES[1], 0, { isLeft: true }) // カマキリ
+    expect(state.mouthAngle).toBeCloseTo(Math.PI, 5)
+    
+    // 左側の獲物（ハエ）
+    const prey: AnimalBody = {
+      body: { position: { x: -10, y: 0 } } as Matter.Body,
+      radius: 4.4,
+      color: SPECIES[0].color,
+      name: SPECIES[0].name,
+      state: createAnimalState(SPECIES[0]),
+    }
+    
+    // 食べる側（カマキリ）
+    const predator: AnimalBody = {
+      body: { position: { x: 0, y: 0 } } as Matter.Body,
+      radius: 6.6,
+      color: SPECIES[1].color,
+      name: SPECIES[1].name,
+      state,
+    }
+    
+    // 獲物の方向を計算
+    const preyAngle = angleToPrey(predator.body.position, prey.body.position)
+    expect(Math.abs(preyAngle)).toBeCloseTo(Math.PI, 5)
+    
+    // 向き合っているか判定
+    expect(isFacingPrey(predator.state.mouthAngle, preyAngle)).toBe(true)
+  })
+
+  it('左向きの動物が右側の獲物へ口を回して食べる', () => {
+    // 左向きの動物（口が左を向いている）
+    const state = createAnimalState(SPECIES[1], 0, { isLeft: true }) // カマキリ
+    expect(state.mouthAngle).toBeCloseTo(Math.PI, 5)
+    
+    // 右側の獲物（ハエ）
+    const prey: AnimalBody = {
+      body: { position: { x: 10, y: 0 } } as Matter.Body,
+      radius: 4.4,
+      color: SPECIES[0].color,
+      name: SPECIES[0].name,
+      state: createAnimalState(SPECIES[0]),
+    }
+    
+    // 食べる側（カマキリ）
+    const predator: AnimalBody = {
+      body: { position: { x: 0, y: 0 } } as Matter.Body,
+      radius: 6.6,
+      color: SPECIES[1].color,
+      name: SPECIES[1].name,
+      state,
+    }
+    
+    // 獲物の方向を計算
+    const preyAngle = angleToPrey(predator.body.position, prey.body.position)
+    expect(preyAngle).toBeCloseTo(0, 5)
+    
+    // 最初は向いていない
+    expect(isFacingPrey(predator.state.mouthAngle, preyAngle)).toBe(false)
+    
+    // 口を回す（右向きへ）
+    const updatedFacing = updateMouthFacing(
+      { angle: predator.state.mouthAngle },
+      preyAngle,
+      false,
+      0.1,
+      true, // 左向き
+    )
+    
+    // 0.1秒×300度/秒=30度回ったので、まだπ-30度
+    expect(updatedFacing.angle).toBeCloseTo(Math.PI - (300 * Math.PI) / 180 * 0.1, 5)
+    
+    // まだ向いていない
+    expect(isFacingPrey(updatedFacing.angle, preyAngle)).toBe(false)
+    
+    // さらに回す（0.5秒後）
+    const updatedFacing2 = updateMouthFacing(
+      updatedFacing,
+      preyAngle,
+      false,
+      0.5,
+      true, // 左向き
+    )
+    
+    // 0.5秒×300度/秒=150度回ったので、π-30度-150度=0度（正面）
+    expect(updatedFacing2.angle).toBeCloseTo(0, 5)
+    
+    // 向き合った
+    expect(isFacingPrey(updatedFacing2.angle, preyAngle)).toBe(true)
+  })
+
+  it('判定角度と絵の口の向きが一致する（左向き）', () => {
+    // 左向きの動物は、口が左（π）を向いた状態から始まる
+    const state = createAnimalState(SPECIES[1], 0, { isLeft: true })
+    
+    // 絵の反転表示は facing.isLeft で行われる
+    expect(state.facing.isLeft).toBe(true)
+    
+    // 初期の口向きは π（左）
+    expect(Math.abs(state.mouthAngle)).toBeCloseTo(Math.PI, 5)
+    
+    // 左側の獲物に対して、口が向いている
+    const preyAngle = angleToPrey({ x: 0, y: 0 }, { x: -10, y: 0 })
+    expect(isFacingPrey(state.mouthAngle, preyAngle)).toBe(true)
+  })
+})

@@ -285,6 +285,7 @@ function loop(time: number) {
         null,
         true,
         dtSec,
+        predator.state.facing.isLeft,
       ).angle
       continue
     }
@@ -306,6 +307,7 @@ function loop(time: number) {
       preyAngle,
       false,
       dtSec,
+      predator.state.facing.isLeft,
     ).angle
 
     if (!prey) continue

@@ -327,9 +327,12 @@ export function updateMouthFacing(
   preyAngle: number | null,
   isDigesting: boolean,
   dtSec: number,
+  isLeftFacing: boolean = false,
 ): MouthFacing {
+  // 左向きの動物は正面が左（π）、右向きの動物は正面が右（0）
+  const frontAngle = isLeftFacing ? EAT_FACING.FRONT_ANGLE + Math.PI : EAT_FACING.FRONT_ANGLE
   const target = isDigesting || preyAngle === null
-    ? EAT_FACING.FRONT_ANGLE
+    ? frontAngle
     : preyAngle
   const maxStep = EAT_FACING.TURN_SPEED * dtSec
   return { angle: stepTowardAngle(facing.angle, target, maxStep) }
