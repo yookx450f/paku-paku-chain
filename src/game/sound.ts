@@ -175,6 +175,24 @@ export function playLevelUp(): void {
   playBeep(660, 0.12, 'triangle')
 }
 
+/** ゲームオーバー音のノード（鳴っている音を止めるため保持する） */
+let gameOverNodes: { osc: OscillatorNode; gain: GainNode } | null = null
+
+/**
+ * 鳴っているゲームオーバー音を止める。
+ * リスタート時などに呼ぶ。
+ */
+export function stopGameOverSound(): void {
+  if (gameOverNodes) {
+    try {
+      gameOverNodes.osc.stop()
+    } catch {
+      // すでに止まっている場合は無視
+    }
+    gameOverNodes = null
+  }
+}
+
 /**
  * 終了：下がる音（2秒でフェードアウト）
  */
@@ -193,6 +211,8 @@ export function playGameOver(): void {
   osc.connect(gain)
   osc.start()
   osc.stop(ctx.currentTime + 2.0)
+  // 鳴っている音を止めるためノードを保持
+  gameOverNodes = { osc, gain }
 }
 
 /**
