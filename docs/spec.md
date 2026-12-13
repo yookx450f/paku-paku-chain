@@ -87,6 +87,34 @@
 
 ## 4. 技術構成
 - TypeScript + Vite + Matter.js（物理エンジン）。描画は Canvas に子どもの絵を貼る。
+
+### 4.0 配信（Docker / Tailscale Funnel）
+- 配信はDockerで固める。2段階構成：Node（node:22-alpine）で `npm ci && npm run build` を行い、nginx（nginx:alpine）で `dist` の静的ファイルを配信する。最終イメージにソースや node_modules は含めない。
+- `compose.yaml` はサービス1つ。ポートは `127.0.0.1:8080:80`（自機だけに開く。外への公開は Tailscale Funnel が担う）。再起動ポリシーは `unless-stopped`。
+- nginx の設定（`nginx.conf`）：
+  - 存在しないパスは `index.html` を返す（SPAのフォールバック）。
+  - ハッシュ付きのビルド済み資産（`/assets/`）は1年キャッシュ（immutable）。
+  - `index.html` はキャッシュしない（no-cache）。
+  - 絵（`/animals/`）はファイル名が変わらないまま差し替えることがある（金色の絵など）ため、長くキャッシュしない（no-cache、毎回確認）。
+  - gzip 圧縮を有効にする。
+- 起動方法：
+  ```sh
+  docker compose up -d --build
+  curl http://127.0.0.1:8080/   # 200 が返ればOK
+  ```
+- Tailscale Funnel での公開手順（コマンド例）：
+  ```sh
+  # 1. Tailscale をインストールしてログイン（未導入の場合）
+  curl -fsSL https://tailscale.com/install.sh | sh
+  tailscale up
+
+  # 2. このマシンを Funnel で公開できる状態にする（初回のみ、HTTPS証明書が必要）
+  tailscale funnel 8080 on
+
+  # 3. 確認（https://<machine-name>.<tailnet>.ts.net/ が開く）
+  tailscale funnel status
+  ```
+  ※ Funnel で公開できるのは 443/8443/10000 のポートが基本。8080 を直接公開できない場合は、nginx 側を 443 相当にするか、`tailscale serve` の設定を見直すこと。
 - まず PWA（ホーム画面に追加できるWebアプリ）として作り、家族のスマホで遊ぶ。面白ければ Capacitor（Webアプリをスマホアプリに包む仕組み）でアプリ化を検討する。
 - 生態系のルール（食べられるか、おなかと育ち、出現率と救済、点数とコンボ、ストック）は物理から分離し、純粋関数（入力だけで出力が決まる関数）としてテストする。
 - 物理の手触り（重力、摩擦、跳ね返り、重さ）はテストでは測れない。遊んで調整し、パラメータと感想を調整記録に残す。
@@ -164,6 +192,7 @@ src/
 | 2026-12-12 | 動物の表示 | 色付きの丸 → 子どもの絵 | 盤面の動物を色付きの丸から絵に変える。物理の円は今のまま。絵は円の直径に合わせて表示し、背景が透明なので円形に切り抜かない。絵の回転は口の向き（mouthAngle）に従う。Next表示とストック表示も同じ絵の小さい表示にする。読み込みに失敗した絵は、色付きの丸で代替表示する。絵はゲーム開始前に読み込む。 |
 | 2026-12-12 | 動物の向き | 常に右向き → 右向きと左向きをランダム | 落とす動物の向きをランダムに決める（半々を目安、定数 ANIMAL_FACING.LEFT_FACING_PROBABILITY で変えられる）。左向きは絵を左右反転して表示。口の向きも合わせ、左向きの動物は口が左を向いた状態から回り始める。落とす前の表示、Next表示、ストック表示も決まった向きで表示。金色の色味が四角い範囲まで付く問題を修正（source-atop → clip で絵の形に限定）。 |
 | 2026-12-13 | Lv1の出現率 | ハエ45%・タカ2% → ハエ44%・タカ3% | Lv1で鷹がほとんど出てこないため、タカの出現率を2%→3%に上げ、ハエを45%→44%に下げて合計100%を保つ。Lv2以降は変更なし。 |
+| 2026-12-13 | 配信構成 | ローカル開発 → Docker（nginx）+ Tailscale Funnel | 家のLinux機でDockerとして動かし、Tailscale Funnelで公開するため。2段階ビルド（Node→nginx）、127.0.0.1:8080:80 のみ公開、絵はno-cache、assetsは1年キャッシュ、gzip有効。 |
 
 ## 7. やらないこと（v1）
 - オンライン対戦、ランキング、アカウント
