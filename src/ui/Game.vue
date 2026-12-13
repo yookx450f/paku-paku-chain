@@ -110,8 +110,12 @@ function resize() {
   const canvas = canvasRef.value
   if (!canvas) return
   const dpr = window.devicePixelRatio || 1
+  // 100dvh を使う（モバイルブラウザのアドレスバーで 100vh が実際の表示領域より
+  // 大きくなる問題への対策。dvh は動的な表示領域の高さ）。
   const cssWidth = window.innerWidth
-  const cssHeight = window.innerHeight
+  const cssHeight = window.visualViewport
+    ? window.visualViewport.height
+    : window.innerHeight
   canvas.style.width = `${cssWidth}px`
   canvas.style.height = `${cssHeight}px`
   canvas.width = Math.round(cssWidth * dpr)
@@ -120,8 +124,10 @@ function resize() {
   const hud = document.querySelector('.hud')
   if (hud) hudHeight = hud.getBoundingClientRect().height
   // ゲーム単位 → px の倍率。箱が画面に収まる最大倍率を使い、左右中央・HUD の直下に置く。
+  // 倍率の上限を設ける（PC で盤面が際限なく大きくならないようにする）。
   const availHeight = cssHeight - hudHeight
-  scale = Math.min(cssWidth / BOX_WIDTH, availHeight / BOX_HEIGHT) * dpr
+  const maxScale = 6 // 1ゲーム単位 = 最大6px（箱の幅が最大600px）
+  scale = Math.min(cssWidth / BOX_WIDTH, availHeight / BOX_HEIGHT, maxScale) * dpr
   offsetX = (cssWidth * dpr - BOX_WIDTH * scale) / 2
   offsetY = hudHeight * dpr
 }
@@ -590,6 +596,47 @@ onBeforeUnmount(() => {
   padding: 8px 12px;
   flex-wrap: wrap;
   gap: 8px;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+/* スマートフォン縦画面用の調整 */
+@media (max-width: 768px) {
+  .hud {
+    padding: 6px 8px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  
+  .next,
+  .stock,
+  .score,
+  .golden,
+  .combo,
+  .difficulty {
+    font-size: 12px;
+    gap: 4px;
+  }
+  
+  .next-image,
+  .stock-image {
+    width: 20px;
+    height: 20px;
+  }
+  
+  .stock-btn {
+    padding: 3px 6px;
+    font-size: 11px;
+  }
+  
+  .restart {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+  
+  .sound-toggle {
+    padding: 6px 10px;
+    font-size: 14px;
+  }
 }
 
 .next {
