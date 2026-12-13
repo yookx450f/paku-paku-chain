@@ -176,7 +176,7 @@ export function playLevelUp(): void {
 }
 
 /**
- * 終了：下がる音
+ * 終了：下がる音（2秒でフェードアウト）
  */
 export function playGameOver(): void {
   if (!canPlaySound()) return
@@ -188,10 +188,11 @@ export function playGameOver(): void {
   osc.frequency.setValueAtTime(440, ctx.currentTime)
   osc.frequency.linearRampToValueAtTime(220, ctx.currentTime + 0.3)
   gain.gain.setValueAtTime(MASTER_VOLUME, ctx.currentTime)
-  gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.3)
+  // 2秒かけてフェードアウト
+  gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 2.0)
   osc.connect(gain)
   osc.start()
-  osc.stop(ctx.currentTime + 0.3)
+  osc.stop(ctx.currentTime + 2.0)
 }
 
 /**

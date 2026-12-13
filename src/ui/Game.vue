@@ -208,6 +208,8 @@ function restart() {
   showRanking.value = false
   showRankingSubmit.value = false
   rankingSubmitted.value = false
+  // AudioContext を解放（鳴っている音を止める）
+  disposeAudio()
 }
 
 function handleStockClick() {

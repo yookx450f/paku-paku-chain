@@ -96,6 +96,20 @@ app.get('/api/ranking/list', (_req, res) => {
   res.json({ entries: list })
 })
 
+// テスト記録の削除（確認用）
+app.delete('/api/ranking/test-entry', (req, res) => {
+  const { name } = req.body
+  if (name !== 'テスト太郎') {
+    res.status(400).json({ success: false, message: 'テスト太郎のみ削除できます' })
+    return
+  }
+  
+  const entries = loadEntries()
+  const filtered = entries.filter(e => e.name !== 'テスト太郎')
+  saveEntries(filtered)
+  res.json({ success: true, deleted: entries.length - filtered.length })
+})
+
 // サーバー起動
 app.listen(PORT, () => {
   console.log(`ランキングAPIサーバー起動: http://localhost:${PORT}`)
