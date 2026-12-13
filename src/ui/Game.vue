@@ -47,6 +47,8 @@ import {
   disposeAudio,
 } from '../game/sound'
 import { loadAllImages, getAnimalImage } from '../game/images'
+import Ranking from './Ranking.vue'
+import RankingSubmit from './RankingSubmit.vue'
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 
@@ -85,6 +87,11 @@ const isGameOver = ref(false)
 const isBlinking = ref(false)
 /** 金色の動物の数 */
 const goldenCount = ref(0)
+/** ランキング表示の状態 */
+const showRanking = ref(false)
+const showRankingSubmit = ref(false)
+/** ランキング登録済みか */
+const rankingSubmitted = ref(false)
 
 /** 食べる側ごとの口向き（Body → 口向き状態） */
 const mouthFacings = new Map<Matter.Body, { angle: number }>()
@@ -197,6 +204,10 @@ function restart() {
   nextFacing.value = pickFacing(Math.random)
   engine = createWorld().engine
   frameCount = 0
+  // ランキングの状態もリセット
+  showRanking.value = false
+  showRankingSubmit.value = false
+  rankingSubmitted.value = false
 }
 
 function handleStockClick() {
@@ -221,6 +232,26 @@ function toggleSound() {
   setSoundEnabled(soundEnabled.value)
 }
 
+function showRankingList() {
+  showRanking.value = true
+}
+
+function hideRankingList() {
+  showRanking.value = false
+}
+
+function showRankingSubmitDialog() {
+  showRankingSubmit.value = true
+}
+
+function hideRankingSubmitDialog() {
+  showRankingSubmit.value = false
+}
+
+function onRankingSubmitted() {
+  rankingSubmitted.value = true
+}
+
 function onPointerDown(e: PointerEvent) {
   guideX = toGameX(e.clientX)
 }
@@ -237,6 +268,12 @@ function onPointerUp(e: PointerEvent) {
 function loop(time: number) {
   rafId = requestAnimationFrame(loop)
   if (!engine) return
+
+  // ランキング一覧を開いている間、ゲームや難易度の時間は進めない
+  if (showRanking.value || showRankingSubmit.value) {
+    lastTime = time
+    return
+  }
 
   if (lastTime === 0) lastTime = time
   let dt = time - lastTime
@@ -549,6 +586,7 @@ onBeforeUnmount(() => {
         <span class="difficulty-value">{{ currentDifficulty.level }}</span>
       </div>
       <button class="restart" type="button" @click="restart">リスタート</button>
+      <button class="ranking-btn" type="button" @click="showRankingList">ランキング</button>
       <button class="sound-toggle" type="button" @click="toggleSound">
         {{ soundEnabled ? '🔊' : '🔇' }}
       </button>
@@ -566,8 +604,20 @@ onBeforeUnmount(() => {
     <div v-if="isGameOver" class="game-over">
       <div class="game-over-text">おしまい</div>
       <div class="game-over-score">点数: {{ scoreState.score }}</div>
+      <button v-if="!rankingSubmitted" class="game-over-ranking" type="button" @click="showRankingSubmitDialog">
+        ランキングに登録
+      </button>
       <button class="game-over-restart" type="button" @click="restart">もう一度あそぶ</button>
     </div>
+    <Ranking v-if="showRanking" @close="hideRankingList" />
+    <RankingSubmit
+      v-if="showRankingSubmit"
+      :score="scoreState.score"
+      :goldenCount="goldenCount"
+      :level="currentDifficulty.level"
+      @close="hideRankingSubmitDialog"
+      @submitted="onRankingSubmitted"
+    />
   </div>
 </template>
 
@@ -758,6 +808,16 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
+.ranking-btn {
+  background: #3d4a63;
+  color: #e0e6ef;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
 .sound-toggle {
   background: #3d4a63;
   color: #e0e6ef;
@@ -833,6 +893,19 @@ onBeforeUnmount(() => {
 .game-over-score {
   font-size: 18px;
   margin-bottom: 16px;
+}
+
+.game-over-ranking {
+  background: #3d4a63;
+  color: #e0e6ef;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 24px;
+  font-size: 16px;
+  cursor: pointer;
+  margin-bottom: 12px;
+  display: block;
+  width: 100%;
 }
 
 .game-over-restart {

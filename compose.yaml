@@ -4,3 +4,18 @@ services:
     ports:
       - "127.0.0.1:8080:80"
     restart: unless-stopped
+    depends_on:
+      - ranking-api
+
+  ranking-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    expose:
+      - "3000"
+    volumes:
+      - ranking-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  ranking-data:
