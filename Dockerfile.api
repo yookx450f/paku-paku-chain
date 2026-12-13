@@ -4,7 +4,7 @@ WORKDIR /app
 COPY src/server/package.json src/server/package-lock.json ./
 RUN npm ci
 COPY src/server/ ./
-COPY src/logic/ ./logic/
+COPY src/logic/ranking.ts ./logic/ranking.ts
 RUN npm run build
 
 # ---- runtime stage: Nodeで実行 ----
@@ -14,4 +14,4 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/package.json ./
 EXPOSE 3000
-CMD ["node", "dist/server/ranking-server.js"]
+CMD ["node", "dist/ranking-server.js"]

@@ -6,7 +6,7 @@
 import express from 'express'
 import fs from 'fs'
 import path from 'path'
-import { submitRankingEntry, getRankingList, type RankingEntry, type RankingSubmitRequest } from '../logic/ranking.js'
+import { submitRankingEntry, getRankingList, type RankingEntry, type RankingSubmitRequest } from './logic/ranking.js'
 
 const app = express()
 const PORT = process.env.PORT || 3000
