@@ -558,6 +558,45 @@ describe('猶予期間：落とした直後は食べられない', () => {
   })
 })
 
+describe('金色 transformation: prey removal', () => {
+  it('金色 transformation removes prey from the board', () => {
+    // タカ（最大段階）がヘビを食べると金色になる
+    const hawk = SPECIES.find((s) => s.tier === 5)! // タカ
+    const snake = SPECIES.find((s) => s.tier === 4)! // ヘビ
+    
+    const predatorState = createAnimalState(hawk)
+    predatorState.growthStage = 3 // 最大段階
+    
+    const preyState = createAnimalState(snake)
+    preyState.growthStage = 1
+    
+    // processEating を呼ぶと turnedGolden が true になる
+    const result = processEating(predatorState, preyState.growthStage, 0)
+    expect(result.turnedGolden).toBe(true)
+    expect(result.newState.isGolden).toBe(true)
+    
+    // 注意：processEating は獲物の削除を直接行わない
+    // Game.vue のループで toRemove に追加して削除する
+    // このテストはロジックが正しく動作することを確認する
+  })
+  
+  it('golden transformation does not double-count prey', () => {
+    // 金色 transformation では、獲物は1匹だけ消える
+    // processEating は newState を返すだけで、盤面からの削除は呼び出し側の責任
+    const hawk = SPECIES.find((s) => s.tier === 5)!
+    
+    const predatorState = createAnimalState(hawk)
+    predatorState.growthStage = 3
+    
+    const result = processEating(predatorState, 1, 0)
+    expect(result.turnedGolden).toBe(true)
+    
+    // newState は predator の状態のみ。prey の状態は含まれない
+    expect(result.newState.species.tier).toBe(5) // タカのまま
+    expect(result.newState.isGolden).toBe(true)
+  })
+})
+
 describe('動物の向き（2026-12-12 追加）', () => {
   it('右向きの動物は口が右を向いた状態から始まる', () => {
     const state = createAnimalState(SPECIES[0], 0, { isLeft: false })

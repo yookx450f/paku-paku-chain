@@ -322,6 +322,22 @@ function loop(time: number) {
 
     if (result.turnedGolden) {
       // 金色：どの動物も最大段階で食べると金色になり、盤面に残る
+      // 獲物は通常どおり消す（星エフェクトを表示）
+      toRemove.push(prey)
+      doomed.add(prey.body)
+      starEffects.push({
+        x: prey.body.position.x,
+        y: prey.body.position.y,
+        radius: prey.radius,
+        color: prey.color,
+        riseSpeed: 14,
+        swaySpeed: 4,
+        phase: Math.random() * Math.PI * 2,
+        startTime: now,
+        durationMs: EATEN_STAR_DURATION_MS,
+        scoreLabel: null,
+      })
+      
       predator.state = result.newState
       predator.color = GOLDEN.COLOR
       // 金色の動物は最大段階より一段大きい半径になる
