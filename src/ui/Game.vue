@@ -41,6 +41,7 @@ import {
   playGolden,
   playLevelUp,
   playGameOver,
+  stopGameOverSound,
   isSoundEnabled,
   setSoundEnabled,
   loadSoundSetting,
@@ -184,6 +185,9 @@ function drop() {
 }
 
 function restart() {
+  // ゲームオーバー音を止める
+  stopGameOverSound()
+  
   if (engine) {
     Matter.Composite.clear(engine.world, false)
     Matter.Engine.clear(engine)

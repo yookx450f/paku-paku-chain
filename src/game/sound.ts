@@ -213,6 +213,18 @@ export function playGameOver(): void {
   osc.stop(ctx.currentTime + 2.0)
   // 鳴っている音を止めるためノードを保持
   gameOverNodes = { osc, gain }
+  
+  // 2秒後にゲインノードを切断して確実に止める
+  setTimeout(() => {
+    if (gameOverNodes) {
+      try {
+        gameOverNodes.gain.disconnect()
+      } catch {
+        // すでに切断されている場合は無視
+      }
+      gameOverNodes = null
+    }
+  }, 2000)
 }
 
 /**
