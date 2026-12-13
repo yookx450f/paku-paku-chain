@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { submitScore } from '../api/ranking'
 import { MAX_NAME_LENGTH } from '../logic/ranking'
 
@@ -18,6 +18,16 @@ const name = ref('')
 const submitting = ref(false)
 const message = ref<string | null>(null)
 
+// 端末に名前を保存
+const STORAGE_KEY = 'paku-paku-ranking-name'
+
+onMounted(() => {
+  const savedName = localStorage.getItem(STORAGE_KEY)
+  if (savedName !== null) {
+    name.value = savedName
+  }
+})
+
 async function handleSubmit() {
   submitting.value = true
   message.value = null
@@ -32,6 +42,8 @@ async function handleSubmit() {
   submitting.value = false
 
   if (result.success) {
+    // 名前を端末に保存
+    localStorage.setItem(STORAGE_KEY, name.value)
     message.value = '登録しました！'
     setTimeout(() => {
       emit('submitted')
