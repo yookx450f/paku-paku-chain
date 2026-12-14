@@ -83,7 +83,11 @@ app.post('/api/ranking/submit', (req, res) => {
   
   if (result.success) {
     saveEntries(result.entries)
-    res.json({ success: true })
+    res.json({
+      success: true,
+      updated: result.updated,
+      personalBest: result.personalBest
+    })
   } else {
     res.status(400).json({ success: false, message: result.message })
   }

@@ -12,6 +12,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
   submitted: []
+  'not-updated': [personalBest: number | undefined]
   failed: []
 }>()
 
@@ -45,7 +46,14 @@ async function handleSubmit() {
   if (result.success) {
     // 名前を端末に保存
     localStorage.setItem(STORAGE_KEY, name.value)
-    emit('submitted')
+    
+    if (result.updated) {
+      // 自己ベストを更新した場合
+      emit('submitted')
+    } else {
+      // 自己ベストを更新できなかった場合
+      emit('not-updated', result.personalBest)
+    }
     emit('close')
   } else {
     message.value = result.message || '登録に失敗しました'

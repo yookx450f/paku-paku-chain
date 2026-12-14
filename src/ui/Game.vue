@@ -94,6 +94,10 @@ const rankingSubmitted = ref(false)
 const rankingFailed = ref(false)
 /** ランキング登録結果画面を表示するか */
 const showRankingResult = ref(false)
+/** 自己ベストを更新できなかったか */
+const rankingNotUpdated = ref(false)
+/** 自己ベストの点数 */
+const personalBest = ref<number | undefined>(undefined)
 /** 「おしまい」画面が出てからの時刻（ms）。連打による誤操作を防ぐため、表示直後はボタンを押せないようにする */
 let gameOverShownAt = 0
 /** 「おしまい」画面のボタンが押せるか（表示から1秒間は押せない） */
@@ -215,6 +219,8 @@ function restart() {
   rankingSubmitted.value = false
   rankingFailed.value = false
   showRankingResult.value = false
+  rankingNotUpdated.value = false
+  personalBest.value = undefined
   // 「おしまい」画面の状態もリセット
   gameOverShownAt = 0
   gameOverButtonsReady.value = false
@@ -245,6 +251,12 @@ function hideRankingSubmitDialog() {
 
 function onRankingSubmitted() {
   rankingSubmitted.value = true
+  showRankingResult.value = true
+}
+
+function onRankingNotUpdated(best: number | undefined) {
+  rankingNotUpdated.value = true
+  personalBest.value = best
   showRankingResult.value = true
 }
 
@@ -627,8 +639,18 @@ onBeforeUnmount(() => {
     </div>
     <div v-if="showRankingResult" class="ranking-result">
       <div v-if="rankingSubmitted" class="ranking-result-success">
-        <div class="ranking-result-text">🎉 ランキングに登録しました！</div>
+        <div class="ranking-result-text">🎉 自己ベスト更新！</div>
         <div class="ranking-result-score">点数: {{ scoreState.score }}</div>
+        <button class="ranking-result-btn" type="button" @click="showRankingFromResult">
+          ランキングを見る
+        </button>
+        <button class="ranking-result-btn" type="button" @click="restart">
+          もう一度あそぶ
+        </button>
+      </div>
+      <div v-else-if="rankingNotUpdated" class="ranking-result-not-updated">
+        <div class="ranking-result-text">自己ベストは{{ personalBest }}点です。</div>
+        <div class="ranking-result-score">今回は更新できませんでした</div>
         <button class="ranking-result-btn" type="button" @click="showRankingFromResult">
           ランキングを見る
         </button>
@@ -654,6 +676,7 @@ onBeforeUnmount(() => {
       :level="currentDifficulty.level"
       @close="hideRankingSubmitDialog"
       @submitted="onRankingSubmitted"
+      @not-updated="onRankingNotUpdated"
       @failed="onRankingFailed"
     />
   </div>
