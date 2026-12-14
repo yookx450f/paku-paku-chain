@@ -30,7 +30,6 @@ import {
   updateMouthFacing,
   isInGracePeriod,
 } from '../logic/ecosystem'
-import { createStockState, depositOrSwap, afterDrop, type StockState } from '../logic/stock'
 import { createScoreState, recordEat, recordGrow, recordGolden, goldenEatenScore, type ScoreState } from '../logic/score'
 import { createGameOverState, updateGameOver, afterDropGameOver, type GameOverState } from '../logic/gameOver'
 import { getDifficultyLevel, DIFFICULTY_LEVELS, type DifficultyLevel } from '../logic/difficulty'
@@ -76,8 +75,6 @@ const levelUpMessage = ref('')
 const soundEnabled = ref(isSoundEnabled())
 const imagesLoaded = ref(false)
 
-/** ストックの状態 */
-const stock = ref<StockState>(createStockState())
 /** 点数とコンボの状態 */
 const scoreState = ref<ScoreState>(createScoreState())
 /** 終了判定の状態 */
@@ -171,9 +168,6 @@ function drop() {
   Matter.Composite.add(engine!.world, a.body)
   cooldownUntil = now + DROP_COOLDOWN_SEC * 1000
   
-  // ストックの更新（落としたら canSwap が true に戻る）
-  stock.value = afterDrop(stock.value)
-  
   // 終了判定の更新（落とした時刻を記録）
   gameOverState.value = afterDropGameOver(gameOverState.value, now)
   
@@ -201,7 +195,6 @@ function restart() {
   cooldownUntil = 0
   mouthFacings.clear()
   starEffects.length = 0
-  stock.value = createStockState()
   scoreState.value = createScoreState()
   gameOverState.value = createGameOverState()
   isGameOver.value = false
@@ -227,23 +220,6 @@ function restart() {
   gameOverButtonsReady.value = false
   // AudioContext を解放（鳴っている音を止める）
   disposeAudio()
-}
-
-function handleStockClick() {
-  if (isGameOver.value) return
-  const result = depositOrSwap(stock.value, nextSpecies.value, nextFacing.value)
-  stock.value = result.stock
-  if (result.swapped) {
-    // 入れ替えが起きたら、預けていた動物を Next にする
-    // （実際には depositOrSwap は stored を current にするだけなので、
-    // 入れ替え後の Next は呼び出し側で決める）
-    // ここでは単純に、預けていた動物と今の動物を入れ替える
-    const temp = nextSpecies.value
-    const tempFacing = nextFacing.value
-    nextSpecies.value = stock.value.stored!
-    nextFacing.value = stock.value.storedFacing!
-    stock.value = { stored: temp, storedFacing: tempFacing, canSwap: stock.value.canSwap }
-  }
 }
 
 function toggleSound() {
@@ -580,60 +556,43 @@ onBeforeUnmount(() => {
 <template>
   <div class="game">
     <div class="hud">
-      <div class="next">
-        <span class="next-label">Next</span>
-        <img
-          v-if="getAnimalImage(nextSpecies.name, false, false, frameCount)"
-          :src="getAnimalImage(nextSpecies.name, false, false, frameCount)?.src"
-          class="next-image"
-          :class="{ 'flip-horizontal': nextFacing.isLeft }"
-          :alt="nextSpecies.name"
-        />
-        <span v-else class="next-dot" :style="{ background: nextSpecies.color }"></span>
-        <span class="next-name">{{ nextSpecies.name }}</span>
+      <div class="hud-row hud-row-1">
+        <div class="next">
+          <span class="next-label">Next</span>
+          <img
+            v-if="getAnimalImage(nextSpecies.name, false, false, frameCount)"
+            :src="getAnimalImage(nextSpecies.name, false, false, frameCount)?.src"
+            class="next-image"
+            :class="{ 'flip-horizontal': nextFacing.isLeft }"
+            :alt="nextSpecies.name"
+          />
+          <span v-else class="next-dot" :style="{ background: nextSpecies.color }"></span>
+          <span class="next-name">{{ nextSpecies.name }}</span>
+        </div>
+        <div class="score">
+          <span class="score-label">点数</span>
+          <span class="score-value">{{ scoreState.score }}</span>
+        </div>
+        <div class="golden">
+          <span class="golden-label">金色</span>
+          <span class="golden-value">{{ goldenCount }}匹</span>
+        </div>
+        <div class="combo">
+          <span class="combo-label">コンボ</span>
+          <span class="combo-value">{{ scoreState.combo }}</span>
+        </div>
+        <div class="difficulty">
+          <span class="difficulty-label">Lv</span>
+          <span class="difficulty-value">{{ currentDifficulty.level }}</span>
+        </div>
       </div>
-      <div class="stock">
-        <span class="stock-label">ストック</span>
-        <img
-          v-if="stock.stored && getAnimalImage(stock.stored.name, false, false, frameCount)"
-          :src="getAnimalImage(stock.stored.name, false, false, frameCount)?.src"
-          class="stock-image"
-          :class="{ 'flip-horizontal': stock.storedFacing?.isLeft }"
-          :alt="stock.stored.name"
-        />
-        <span v-else-if="stock.stored" class="stock-dot" :style="{ background: stock.stored.color }"></span>
-        <span v-else class="stock-empty">空</span>
-        <span v-if="stock.stored" class="stock-name">{{ stock.stored.name }}</span>
-        <button
-          class="stock-btn"
-          type="button"
-          :disabled="!stock.canSwap || isGameOver"
-          @click="handleStockClick"
-        >
-          入れ替え
+      <div class="hud-row hud-row-2">
+        <button class="restart" type="button" @click="restart">リスタート</button>
+        <button class="ranking-btn" type="button" @click="showRankingList">ランキング</button>
+        <button class="sound-toggle" type="button" @click="toggleSound">
+          {{ soundEnabled ? '🔊' : '🔇' }}
         </button>
       </div>
-      <div class="score">
-        <span class="score-label">点数</span>
-        <span class="score-value">{{ scoreState.score }}</span>
-      </div>
-      <div class="golden">
-        <span class="golden-label">金色</span>
-        <span class="golden-value">{{ goldenCount }}匹</span>
-      </div>
-      <div class="combo">
-        <span class="combo-label">コンボ</span>
-        <span class="combo-value">{{ scoreState.combo }}</span>
-      </div>
-      <div class="difficulty">
-        <span class="difficulty-label">Lv</span>
-        <span class="difficulty-value">{{ currentDifficulty.level }}</span>
-      </div>
-      <button class="restart" type="button" @click="restart">リスタート</button>
-      <button class="ranking-btn" type="button" @click="showRankingList">ランキング</button>
-      <button class="sound-toggle" type="button" @click="toggleSound">
-        {{ soundEnabled ? '🔊' : '🔇' }}
-      </button>
     </div>
     <canvas
       ref="canvasRef"
@@ -720,25 +679,40 @@ onBeforeUnmount(() => {
   right: 0;
   z-index: 1;
   display: flex;
+  flex-direction: column;
+  padding: 8px 12px;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.hud-row {
+  display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px;
-  flex-wrap: wrap;
   gap: 8px;
-  background: rgba(255, 255, 255, 0.9);
+}
+
+.hud-row-1 {
+  flex-wrap: wrap;
+}
+
+.hud-row-2 {
+  justify-content: flex-end;
 }
 
 /* スマートフォン縦画面用の調整 */
 @media (max-width: 768px) {
   .hud {
     padding: 6px 8px;
-    gap: 6px;
+    gap: 4px;
     font-size: 12px;
-    flex-wrap: wrap;
+  }
+  
+  .hud-row {
+    gap: 6px;
   }
   
   .next,
-  .stock,
   .score,
   .golden,
   .combo,
@@ -748,16 +722,9 @@ onBeforeUnmount(() => {
     flex-shrink: 0;
   }
   
-  .next-image,
-  .stock-image {
+  .next-image {
     width: 20px;
     height: 20px;
-  }
-  
-  .stock-btn {
-    padding: 3px 6px;
-    font-size: 11px;
-    white-space: nowrap;
   }
   
   .restart {
@@ -803,53 +770,6 @@ onBeforeUnmount(() => {
   height: 16px;
   border-radius: 50%;
   display: inline-block;
-}
-
-.stock {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #1e2430;
-  font-size: 14px;
-}
-
-.stock-name {
-  display: inline-block;
-  min-width: 4em;
-  text-align: left;
-}
-
-.stock-image {
-  width: 24px;
-  height: 24px;
-  object-fit: contain;
-}
-
-.stock-dot {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  display: inline-block;
-}
-
-.stock-empty {
-  color: #8d99ae;
-}
-
-.stock-btn {
-  background: #3d4a63;
-  color: #e0e6ef;
-  border: none;
-  border-radius: 8px;
-  padding: 4px 8px;
-  font-size: 12px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.stock-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .score {
