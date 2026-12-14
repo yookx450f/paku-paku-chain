@@ -593,12 +593,12 @@ onBeforeUnmount(() => {
           <span class="combo-label">コンボ</span>
           <span class="combo-value">{{ scoreState.combo }}</span>
         </div>
+      </div>
+      <div class="hud-row hud-row-2">
         <div class="difficulty">
           <span class="difficulty-label">Lv</span>
           <span class="difficulty-value">{{ currentDifficulty.level }}</span>
         </div>
-      </div>
-      <div class="hud-row hud-row-2">
         <button class="restart" type="button" @click="restart">リスタート</button>
         <button class="ranking-btn" type="button" @click="showRankingList">ランキング</button>
         <button class="sound-toggle" type="button" @click="toggleSound">
@@ -716,11 +716,11 @@ onBeforeUnmount(() => {
 }
 
 .hud-row-1 {
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .hud-row-2 {
-  justify-content: flex-end;
+  justify-content: space-between;
 }
 
 /* スマートフォン縦画面用の調整 */
