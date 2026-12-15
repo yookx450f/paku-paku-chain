@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import Matter from 'matter-js'
 import {
   BOX_WIDTH,
@@ -57,6 +57,14 @@ let animals: AnimalBody[] = []
 const nextSpecies = ref<SpeciesDef>(pickNextSpecies([], DIFFICULTY_LEVELS[0], Math.random).species)
 /** 次の動物の向き（2026-12-12 追加）。右向きと左向きをランダムに決める */
 const nextFacing = ref(pickFacing(Math.random))
+
+/** Next表示用の画像src（getAnimalImageの戻り値から.imageを取り出す） */
+const nextImageSrc = computed(() => {
+  // 絵の読み込み完了を待つ
+  if (!imagesLoaded.value) return null
+  const result = getAnimalImage(nextSpecies.value.name, false, false, frameCount)
+  return result.image?.src ?? null
+})
 let guideX: number | null = null
 let cooldownUntil = 0
 let rafId = 0
@@ -572,8 +580,8 @@ onBeforeUnmount(() => {
         <div class="next">
           <span class="next-label">Next</span>
           <img
-            v-if="getAnimalImage(nextSpecies.name, false, false, frameCount).image"
-            :src="getAnimalImage(nextSpecies.name, false, false, frameCount).image?.src"
+            v-if="nextImageSrc"
+            :src="nextImageSrc"
             class="next-image"
             :class="{ 'flip-horizontal': nextFacing.isLeft }"
             :alt="nextSpecies.name"

@@ -19,7 +19,7 @@ const IMAGE_PATHS: Record<string, string[]> = {
 }
 
 /** 読み込まれた絵を保持するマップ */
-const loadedImages: Map<string, HTMLImageElement[]> = new Map()
+export const loadedImages: Map<string, HTMLImageElement[]> = new Map()
 
 /** 読み込みが失敗した絵のパスを記録する */
 const failedPaths: Set<string> = new Set()
