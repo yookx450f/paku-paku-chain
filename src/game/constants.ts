@@ -138,3 +138,6 @@ export const PHYSICS = {
   /** 物理ステップの時間（ミリ秒）。固定して安定させる */
   timeStepMs: 1000 / 60,
 } as const
+
+/** 動物の絵の表示倍率（物理判定の丸より大きく表示する） */
+export const ART_DISPLAY_SCALE = 1.05

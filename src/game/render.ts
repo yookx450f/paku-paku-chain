@@ -1,5 +1,5 @@
 import type Matter from 'matter-js'
-import { BOX_WIDTH, BOX_HEIGHT, LIMIT_LINE_FROM_BOTTOM_RATIO, BACKGROUND, GOLDEN } from './constants'
+import { BOX_WIDTH, BOX_HEIGHT, LIMIT_LINE_FROM_BOTTOM_RATIO, BACKGROUND, GOLDEN, ART_DISPLAY_SCALE } from './constants'
 import type { AnimalBody } from './physics'
 import { getAnimalImage, hasImage } from './images'
 import { calculateDisplayRotation } from '../logic/ecosystem'
@@ -140,8 +140,8 @@ export function render(
     const img = getAnimalImage(a.name, a.state.isDigesting, isEating, frameCount, a.state.isGolden)
     
     if (img) {
-      // 絵を表示（円の直径に合わせて表示、口の向きで回転）
-      const size = a.radius * 2
+      // 絵を表示（物理判定の丸より ART_DISPLAY_SCALE 倍大きく表示、口の向きで回転）
+      const size = a.radius * 2 * ART_DISPLAY_SCALE
       const mouthAngle = a.state.mouthAngle
       const isLeftFacing = a.state.facing.isLeft
       
@@ -155,7 +155,8 @@ export function render(
       if (isLeftFacing) {
         ctx.scale(-1, 1)
       }
-      ctx.drawImage(img, -a.radius, -a.radius, size, size)
+      const halfSize = size / 2
+      ctx.drawImage(img, -halfSize, -halfSize, size, size)
       // 金色の絵がまだ無い動物は、通常の絵に金色の色味を重ねる
       // （金の鷹は golden-hawk.png がそのまま金色なので重ねない）
       // 金色の絵（golden-{species}-1.png）がある動物は、絵だけを表示して色味を重ねない
@@ -165,12 +166,12 @@ export function render(
         ctx.save()
         // 絵の形にクリップを設定（円形ではなく絵の形に合わせる）
         ctx.beginPath()
-        ctx.arc(0, 0, a.radius, 0, Math.PI * 2)
+        ctx.arc(0, 0, halfSize, 0, Math.PI * 2)
         ctx.clip()
         ctx.globalCompositeOperation = 'source-atop'
         ctx.fillStyle = GOLDEN.COLOR
         ctx.globalAlpha = 0.55
-        ctx.fillRect(-a.radius, -a.radius, size, size)
+        ctx.fillRect(-halfSize, -halfSize, size, size)
         ctx.globalAlpha = 1
         ctx.globalCompositeOperation = 'source-over'
         ctx.restore()
@@ -254,16 +255,18 @@ export function render(
     const guideImg = getAnimalImage(guideSpeciesName, false, false, frameCount)
     if (guideImg) {
       // 絵を表示（落とす前の向きも反映、2026-12-12 追加）
-      const size = guideRadius * 2
+      // 盤面の動物と同じ ART_DISPLAY_SCALE を適用
+      const size = guideRadius * 2 * ART_DISPLAY_SCALE
+      const halfSize = size / 2
       ctx.save()
       ctx.globalAlpha = 0.6
       // 左向きの動物は絵を左右反転して表示
       if (guideFacing.isLeft) {
         ctx.translate(guideX, guideRadius + 1)
         ctx.scale(-1, 1)
-        ctx.drawImage(guideImg, -guideRadius, -guideRadius, size, size)
+        ctx.drawImage(guideImg, -halfSize, -halfSize, size, size)
       } else {
-        ctx.drawImage(guideImg, guideX - guideRadius, 1, size, size)
+        ctx.drawImage(guideImg, guideX - halfSize, 1, size, size)
       }
       ctx.restore()
     } else {
