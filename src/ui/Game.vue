@@ -572,8 +572,8 @@ onBeforeUnmount(() => {
         <div class="next">
           <span class="next-label">Next</span>
           <img
-            v-if="getAnimalImage(nextSpecies.name, false, false, frameCount)"
-            :src="getAnimalImage(nextSpecies.name, false, false, frameCount)?.src"
+            v-if="getAnimalImage(nextSpecies.name, false, false, frameCount).image"
+            :src="getAnimalImage(nextSpecies.name, false, false, frameCount).image?.src"
             class="next-image"
             :class="{ 'flip-horizontal': nextFacing.isLeft }"
             :alt="nextSpecies.name"

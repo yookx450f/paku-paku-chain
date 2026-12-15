@@ -143,4 +143,7 @@ export const PHYSICS = {
 export const ART_DISPLAY_SCALE = 1.05
 
 /** ハエの羽ばたき切り替え間隔（ミリ秒）。2026-12-15 追加 */
-export const FLY_FLAP_INTERVAL_MS = 160
+export const FLY_FLAP_INTERVAL_MS = 200
+
+/** ハエの羽ばたきの上下動の割合（絵の表示サイズに対する割合）。2026-12-15 追加 */
+export const FLY_FLAP_OFFSET_RATIO = 0.025

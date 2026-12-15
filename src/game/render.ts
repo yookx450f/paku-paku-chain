@@ -1,5 +1,5 @@
 import type Matter from 'matter-js'
-import { BOX_WIDTH, BOX_HEIGHT, LIMIT_LINE_FROM_BOTTOM_RATIO, BACKGROUND, GOLDEN, ART_DISPLAY_SCALE, FLY_FLAP_INTERVAL_MS } from './constants'
+import { BOX_WIDTH, BOX_HEIGHT, LIMIT_LINE_FROM_BOTTOM_RATIO, BACKGROUND, GOLDEN, ART_DISPLAY_SCALE, FLY_FLAP_INTERVAL_MS, FLY_FLAP_OFFSET_RATIO } from './constants'
 import type { AnimalBody } from './physics'
 import { getAnimalImage, hasImage } from './images'
 import { calculateDisplayRotation } from '../logic/ecosystem'
@@ -139,7 +139,7 @@ export function render(
     const isEating = eatingIndicators.some(ind => ind.predator.body === a.body)
     // ハエの羽ばたき：個体ごとに位相をずらす（Body の id を使って安定した値にする）
     const flapOffset = a.name === 'ハエ' ? (a.body.id * 37) % FLY_FLAP_INTERVAL_MS : 0
-    const img = getAnimalImage(a.name, a.state.isDigesting, isEating, frameCount, a.state.isGolden, flapOffset)
+    const { image: img, flapIndex } = getAnimalImage(a.name, a.state.isDigesting, isEating, frameCount, a.state.isGolden, flapOffset)
     
     if (img) {
       // 絵を表示（物理判定の丸より ART_DISPLAY_SCALE 倍大きく表示、口の向きで回転）
@@ -150,8 +150,17 @@ export function render(
       // 表示回転角を計算（左向きは mouthAngle + π で口の向きを合わせる）
       const displayRotation = calculateDisplayRotation(mouthAngle, isLeftFacing)
       
+      // ハエの羽ばたきの上下動：羽が上（flapIndex=0）なら体の上方向、羽が下（flapIndex=1）なら体の下方向へずらす
+      // 体の上方向は displayRotation - π/2 の方向（回転に合わせて体の上方向を向く）
+      const flapOffsetY = a.name === 'ハエ'
+        ? (flapIndex === 0 ? -1 : 1) * size * FLY_FLAP_OFFSET_RATIO
+        : 0
+      // 回転角 displayRotation の方向へ flapOffsetY 分を移動（体の上方向・下方向）
+      const flapDx = Math.cos(displayRotation - Math.PI / 2) * flapOffsetY
+      const flapDy = Math.sin(displayRotation - Math.PI / 2) * flapOffsetY
+      
       ctx.save()
-      ctx.translate(x, y)
+      ctx.translate(x + flapDx, y + flapDy)
       ctx.rotate(displayRotation)
       // 左向きの動物は絵を左右反転して表示（2026-12-12 追加）
       if (isLeftFacing) {
@@ -254,7 +263,7 @@ export function render(
     ctx.setLineDash([])
 
     // 落とす予定の動物の位置（上端に半透明で表示）
-    const guideImg = getAnimalImage(guideSpeciesName, false, false, frameCount)
+    const { image: guideImg } = getAnimalImage(guideSpeciesName, false, false, frameCount)
     if (guideImg) {
       // 絵を表示（落とす前の向きも反映、2026-12-12 追加）
       // 盤面の動物と同じ ART_DISPLAY_SCALE を適用

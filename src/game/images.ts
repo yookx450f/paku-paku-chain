@@ -117,7 +117,7 @@ export function getAnimalImage(
   frameCount: number = 0,
   isGolden: boolean = false,
   flapOffset: number = 0,
-): HTMLImageElement | null {
+): { image: HTMLImageElement | null; flapIndex: number } {
   const nameMap: Record<string, string> = {
     'ハエ': 'fly',
     'カマキリ': 'mantis',
@@ -127,7 +127,7 @@ export function getAnimalImage(
     '金の鷹': 'golden-hawk',
   }
   const key = nameMap[speciesName]
-  if (!key) return null
+  if (!key) return { image: null, flapIndex: 0 }
 
   // 金色の動物の場合、golden-プレフィックスの絵があればそれを使う。
   // 金色の絵がまだ無い動物は、通常の絵を返す（呼び出し側で金色の色味を重ねる）。
@@ -141,37 +141,37 @@ export function getAnimalImage(
   }
 
   const images = loadedImages.get(imageKey)
-  if (!images || images.length === 0) return null
+  if (!images || images.length === 0) return { image: null, flapIndex: 0 }
 
   // 金の鷹は1枚だけ
   if (imageKey === 'golden-hawk') {
-    return images[0]
+    return { image: images[0], flapIndex: 0 }
   }
 
   // 金色の絵がある場合は1枚だけ
   if (imageKey.startsWith('golden-')) {
-    return images[0]
+    return { image: images[0], flapIndex: 0 }
   }
 
   // 消化中は3枚目（目を閉じる）
   if (isDigesting && images.length >= 3) {
-    return images[2]
+    return { image: images[2], flapIndex: 0 }
   }
 
   // 食べている最中は2枚目（鎌を伸ばす／口を開ける）
   if (isEating && images.length >= 2) {
-    return images[1]
+    return { image: images[1], flapIndex: 0 }
   }
 
   // ハエは1枚目と2枚目を交互に表示して羽根を動かす
   // flapOffset: 個体ごとにずらす値（0〜FLY_FLAP_INTERVAL_MS-1）
   if (key === 'fly') {
     const flapIndex = Math.floor((frameCount * FLY_FLAP_INTERVAL_MS + flapOffset) / FLY_FLAP_INTERVAL_MS) % 2
-    return images[flapIndex]
+    return { image: images[flapIndex], flapIndex }
   }
 
   // 通常は1枚目
-  return images[0]
+  return { image: images[0], flapIndex: 0 }
 }
 
 /**
