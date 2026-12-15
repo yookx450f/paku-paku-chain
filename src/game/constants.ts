@@ -141,3 +141,6 @@ export const PHYSICS = {
 
 /** 動物の絵の表示倍率（物理判定の丸より大きく表示する） */
 export const ART_DISPLAY_SCALE = 1.05
+
+/** ハエの羽ばたき切り替え間隔（ミリ秒）。2026-12-15 追加 */
+export const FLY_FLAP_INTERVAL_MS = 160

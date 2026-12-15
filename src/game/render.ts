@@ -1,5 +1,5 @@
 import type Matter from 'matter-js'
-import { BOX_WIDTH, BOX_HEIGHT, LIMIT_LINE_FROM_BOTTOM_RATIO, BACKGROUND, GOLDEN, ART_DISPLAY_SCALE } from './constants'
+import { BOX_WIDTH, BOX_HEIGHT, LIMIT_LINE_FROM_BOTTOM_RATIO, BACKGROUND, GOLDEN, ART_DISPLAY_SCALE, FLY_FLAP_INTERVAL_MS } from './constants'
 import type { AnimalBody } from './physics'
 import { getAnimalImage, hasImage } from './images'
 import { calculateDisplayRotation } from '../logic/ecosystem'
@@ -137,7 +137,9 @@ export function render(
     
     // 絵を取得（食べている最中かどうかを判定）
     const isEating = eatingIndicators.some(ind => ind.predator.body === a.body)
-    const img = getAnimalImage(a.name, a.state.isDigesting, isEating, frameCount, a.state.isGolden)
+    // ハエの羽ばたき：個体ごとに位相をずらす（Body の id を使って安定した値にする）
+    const flapOffset = a.name === 'ハエ' ? (a.body.id * 37) % FLY_FLAP_INTERVAL_MS : 0
+    const img = getAnimalImage(a.name, a.state.isDigesting, isEating, frameCount, a.state.isGolden, flapOffset)
     
     if (img) {
       // 絵を表示（物理判定の丸より ART_DISPLAY_SCALE 倍大きく表示、口の向きで回転）

@@ -3,6 +3,8 @@
  * 絵は public/animals/ に正方形PNGで配置されている。
  */
 
+import { FLY_FLAP_INTERVAL_MS } from './constants'
+
 /** 動物の種類ごとの絵のパス */
 const IMAGE_PATHS: Record<string, string[]> = {
   fly: ['/animals/fly-1.png', '/animals/fly-2.png'],
@@ -114,6 +116,7 @@ export function getAnimalImage(
   isEating: boolean,
   frameCount: number = 0,
   isGolden: boolean = false,
+  flapOffset: number = 0,
 ): HTMLImageElement | null {
   const nameMap: Record<string, string> = {
     'ハエ': 'fly',
@@ -161,8 +164,10 @@ export function getAnimalImage(
   }
 
   // ハエは1枚目と2枚目を交互に表示して羽根を動かす
+  // flapOffset: 個体ごとにずらす値（0〜FLY_FLAP_INTERVAL_MS-1）
   if (key === 'fly') {
-    return images[frameCount % 2]
+    const flapIndex = Math.floor((frameCount * FLY_FLAP_INTERVAL_MS + flapOffset) / FLY_FLAP_INTERVAL_MS) % 2
+    return images[flapIndex]
   }
 
   // 通常は1枚目
