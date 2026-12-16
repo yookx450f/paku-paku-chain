@@ -168,10 +168,10 @@ export function getAnimalImage(
   if (key === 'fly') {
     // 経過時間（ミリ秒）を使って、FLY_FLAP_INTERVAL_MS ごとに切り替える
     // flapOffset を加えて、個体ごとに位相をずらす
-    // 例：FLY_FLAP_INTERVAL_MS = 500 の場合
-    //   elapsedMs = 0: flapIndex = 0（500ms続く）
-    //   elapsedMs = 500: flapIndex = 1（500ms続く）
-    //   elapsedMs = 1000: flapIndex = 0（500ms続く）
+    // 例：FLY_FLAP_INTERVAL_MS = 300 の場合
+    //   elapsedMs = 0: flapIndex = 0（300ms続く）
+    //   elapsedMs = 300: flapIndex = 1（300ms続く）
+    //   elapsedMs = 600: flapIndex = 0（300ms続く）
     const flapIndex = Math.floor((elapsedMs + flapOffset) / FLY_FLAP_INTERVAL_MS) % 2
     return { image: images[flapIndex], flapIndex }
   }
