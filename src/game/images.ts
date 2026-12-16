@@ -166,6 +166,12 @@ export function getAnimalImage(
   // ハエは1枚目と2枚目を交互に表示して羽根を動かす
   // flapOffset: 個体ごとにずらす値（0〜FLY_FLAP_INTERVAL_MS-1）
   if (key === 'fly') {
+    // frameCount を FLY_FLAP_INTERVAL_MS で割った商の偶奇で切り替える
+    // flapOffset を加えて、個体ごとに位相をずらす
+    // 例：FLY_FLAP_INTERVAL_MS = 500 の場合
+    //   frameCount = 0: flapIndex = 0（500ms続く）
+    //   frameCount = 1: flapIndex = 1（500ms続く）
+    //   frameCount = 2: flapIndex = 0（500ms続く）
     const flapIndex = Math.floor((frameCount * FLY_FLAP_INTERVAL_MS + flapOffset) / FLY_FLAP_INTERVAL_MS) % 2
     return { image: images[flapIndex], flapIndex }
   }
