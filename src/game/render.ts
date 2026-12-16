@@ -61,7 +61,7 @@ export function render(
   isBlinking: boolean = false,
   starEffects: StarEffect[] = [],
   now: number = 0,
-  frameCount: number = 0,
+  elapsedMs: number = 0,
   guideFacing: { isLeft: boolean } = { isLeft: false },
 ) {
   const w = ctx.canvas.width
@@ -139,7 +139,7 @@ export function render(
     const isEating = eatingIndicators.some(ind => ind.predator.body === a.body)
     // ハエの羽ばたき：個体ごとに位相をずらす（Body の id を使って安定した値にする）
     const flapOffset = a.name === 'ハエ' ? (a.body.id * 37) % FLY_FLAP_INTERVAL_MS : 0
-    const { image: img, flapIndex } = getAnimalImage(a.name, a.state.isDigesting, isEating, frameCount, a.state.isGolden, flapOffset)
+    const { image: img, flapIndex } = getAnimalImage(a.name, a.state.isDigesting, isEating, elapsedMs, a.state.isGolden, flapOffset)
     
     if (img) {
       // 絵を表示（物理判定の丸より ART_DISPLAY_SCALE 倍大きく表示、口の向きで回転）
@@ -263,7 +263,7 @@ export function render(
     ctx.setLineDash([])
 
     // 落とす予定の動物の位置（上端に半透明で表示）
-    const { image: guideImg } = getAnimalImage(guideSpeciesName, false, false, frameCount)
+    const { image: guideImg } = getAnimalImage(guideSpeciesName, false, false, elapsedMs)
     if (guideImg) {
       // 絵を表示（落とす前の向きも反映、2026-12-12 追加）
       // 盤面の動物と同じ ART_DISPLAY_SCALE を適用

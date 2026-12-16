@@ -66,7 +66,8 @@ const nextFacing = ref(pickFacing(Math.random))
 const nextImageSrc = computed(() => {
   // 絵の読み込み完了を待つ
   if (!imagesLoaded.value) return null
-  const result = getAnimalImage(nextSpecies.value.name, false, false, frameCount)
+  const elapsedMs = performance.now() - gameStartTime
+  const result = getAnimalImage(nextSpecies.value.name, false, false, elapsedMs)
   return result.image?.src ?? null
 })
 let guideX: number | null = null
@@ -578,6 +579,7 @@ function loop(time: number) {
   const canvas = canvasRef.value
   const ctx = canvas?.getContext('2d')
   if (ctx && canvas) {
+    const elapsedMs = now - gameStartTime
     render(
       ctx,
       animals,
@@ -592,7 +594,7 @@ function loop(time: number) {
       isBlinking.value,
       starEffects,
       now,
-      frameCount,
+      elapsedMs,
       nextFacing.value,
     )
   }

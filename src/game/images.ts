@@ -106,7 +106,7 @@ export async function loadAllImages(): Promise<boolean> {
  * @param speciesName 動物の名前
  * @param isDigesting 消化中かどうか
  * @param isEating 食べている最中かどうか（口を回している、または食べた瞬間）
- * @param frameCount フレームカウント（ハエの羽ばたき用）
+ * @param elapsedMs ゲーム開始からの経過時間（ミリ秒、ハエの羽ばたき用）
  * @param isGolden 金色かどうか
  * @returns 表示する絵（読み込みに失敗した場合は null）
  */
@@ -114,7 +114,7 @@ export function getAnimalImage(
   speciesName: string,
   isDigesting: boolean,
   isEating: boolean,
-  frameCount: number = 0,
+  elapsedMs: number = 0,
   isGolden: boolean = false,
   flapOffset: number = 0,
 ): { image: HTMLImageElement | null; flapIndex: number } {
@@ -166,13 +166,13 @@ export function getAnimalImage(
   // ハエは1枚目と2枚目を交互に表示して羽根を動かす
   // flapOffset: 個体ごとにずらす値（0〜FLY_FLAP_INTERVAL_MS-1）
   if (key === 'fly') {
-    // frameCount を FLY_FLAP_INTERVAL_MS で割った商の偶奇で切り替える
+    // 経過時間（ミリ秒）を使って、FLY_FLAP_INTERVAL_MS ごとに切り替える
     // flapOffset を加えて、個体ごとに位相をずらす
     // 例：FLY_FLAP_INTERVAL_MS = 500 の場合
-    //   frameCount = 0: flapIndex = 0（500ms続く）
-    //   frameCount = 1: flapIndex = 1（500ms続く）
-    //   frameCount = 2: flapIndex = 0（500ms続く）
-    const flapIndex = Math.floor((frameCount * FLY_FLAP_INTERVAL_MS + flapOffset) / FLY_FLAP_INTERVAL_MS) % 2
+    //   elapsedMs = 0: flapIndex = 0（500ms続く）
+    //   elapsedMs = 500: flapIndex = 1（500ms続く）
+    //   elapsedMs = 1000: flapIndex = 0（500ms続く）
+    const flapIndex = Math.floor((elapsedMs + flapOffset) / FLY_FLAP_INTERVAL_MS) % 2
     return { image: images[flapIndex], flapIndex }
   }
 
