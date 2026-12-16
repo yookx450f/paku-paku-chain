@@ -7,6 +7,8 @@ import {
   DROP_COOLDOWN_SEC,
   PHYSICS,
   GOLDEN,
+  FLY_BUZZ,
+  ECOSYSTEM,
   type SpeciesDef,
 } from '../game/constants'
 import { pickNextSpecies, pickFacing } from '../logic/spawn'
@@ -41,6 +43,8 @@ import {
   playLevelUp,
   playGameOver,
   stopGameOverSound,
+  startFlyBuzz,
+  stopFlyBuzz,
   isSoundEnabled,
   setSoundEnabled,
   loadSoundSetting,
@@ -114,6 +118,9 @@ const gameOverButtonsReady = ref(false)
 /** 食べる側ごとの口向き（Body → 口向き状態） */
 const mouthFacings = new Map<Matter.Body, { angle: number }>()
 
+/** 羽音を鳴らしている落としたハエ（Body → 鳴らし始めた時刻ms）。2026-12-16 追加 */
+const buzzingFlies = new Map<Matter.Body, number>()
+
 /** 星エフェクト（巣立ち・食べられた表現）。物理の対象から外したあと表示し続ける。 */
 const starEffects: StarEffect[] = []
 
@@ -180,6 +187,12 @@ function drop() {
   Matter.Composite.add(engine!.world, a.body)
   cooldownUntil = now + DROP_COOLDOWN_SEC * 1000
   
+  // 効果音：落とした動物がハエなら羽音を鳴らし始める（2026-12-16 追加）
+  if (nextSpecies.value.name === 'ハエ') {
+    buzzingFlies.set(a.body, now)
+    startFlyBuzz()
+  }
+  
   // 終了判定の更新（落とした時刻を記録）
   gameOverState.value = afterDropGameOver(gameOverState.value, now)
   
@@ -195,8 +208,10 @@ function drop() {
 }
 
 function restart() {
-  // ゲームオーバー音を止める
+  // ゲームオーバー音と羽音を止める
   stopGameOverSound()
+  stopFlyBuzz()
+  buzzingFlies.clear()
   
   if (engine) {
     Matter.Composite.clear(engine.world, false)
@@ -239,6 +254,11 @@ function restart() {
 function toggleSound() {
   soundEnabled.value = !soundEnabled.value
   setSoundEnabled(soundEnabled.value)
+  // 音をオフにしたとき、鳴っている羽音を止める（2026-12-16 追加）
+  if (!soundEnabled.value) {
+    stopFlyBuzz()
+    buzzingFlies.clear()
+  }
 }
 
 function showRankingList() {
@@ -301,6 +321,11 @@ function loop(time: number) {
 
   // ランキング一覧を開いている間、ゲームや難易度の時間は進めない
   if (showRanking.value || showRankingSubmit.value) {
+    // ゲームが止まったので羽音を止める（2026-12-16 追加）
+    if (buzzingFlies.size > 0) {
+      buzzingFlies.clear()
+      stopFlyBuzz()
+    }
     lastTime = time
     return
   }
@@ -335,6 +360,29 @@ function loop(time: number) {
     const removed = removeEscapedBodies(engine)
     escapedBodiesCount += removed
     accumulator -= PHYSICS.timeStepMs
+  }
+
+  // 羽音の更新（2026-12-16 追加）：
+  // 鳴らしている羽が床に着いた／他の動物に当たった／消えた／最長時間を超えたら止める
+  if (buzzingFlies.size > 0) {
+    for (const [body, startedAt] of buzzingFlies) {
+      const stillAlive = animals.some((a) => a.body === body)
+      const touchedFloor = body.position.y >= BOX_HEIGHT - body.circleRadius! - 0.5
+      const touchedOther = animals.some(
+        (a) =>
+          a.body !== body &&
+          Math.hypot(a.body.position.x - body.position.x, a.body.position.y - body.position.y) <=
+            a.radius + body.circleRadius! + ECOSYSTEM.COLLISION_TOLERANCE,
+      )
+      const exceededMax = now - startedAt >= FLY_BUZZ.MAX_MS
+      if (!stillAlive || touchedFloor || touchedOther || exceededMax) {
+        buzzingFlies.delete(body)
+        // 鳴っている羽が1匹もいなくなったら止める（重ねない）
+        if (buzzingFlies.size === 0) {
+          stopFlyBuzz()
+        }
+      }
+    }
   }
 
   // 消化状態を更新
@@ -507,6 +555,11 @@ function loop(time: number) {
       gameOverButtonsReady.value = false
     }
     isGameOver.value = true
+    // ゲームが止まったので羽音を止める（2026-12-16 追加）
+    if (buzzingFlies.size > 0) {
+      buzzingFlies.clear()
+      stopFlyBuzz()
+    }
     // 効果音：終了
     playGameOver()
     // 表示から1秒間はボタンを押せないようにする（連打による誤操作防止）

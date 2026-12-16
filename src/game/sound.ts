@@ -3,6 +3,8 @@
  * 音声ファイルは使わず、その場で音を合成する。
  */
 
+import { FLY_BUZZ } from './constants'
+
 /** AudioContext のシングルトン（初回操作後に生成） */
 let audioContext: AudioContext | null = null
 
@@ -228,9 +230,106 @@ export function playGameOver(): void {
 }
 
 /**
+ * 鳴っている羽音のノード（重ねない・途中で止めるため保持する）。
+ */
+let flyBuzzNodes: { osc: OscillatorNode; lfo: OscillatorNode; gain: GainNode } | null = null
+
+/** 羽音を止めるタイマー（最長時間の保険） */
+let flyBuzzMaxTimer: ReturnType<typeof setTimeout> | null = null
+
+/**
+ * 羽音を止める（フェードアウトしてからノードを片付ける）。
+ * 床への着地、他の動物への接触、食べられて消えた、ゲーム停止、
+ * 音オフのときなど、鳴らし終わるすべての経路から呼ぶ。
+ */
+export function stopFlyBuzz(): void {
+  if (!flyBuzzNodes) return
+  const { osc, lfo, gain } = flyBuzzNodes
+  flyBuzzNodes = null
+  if (flyBuzzMaxTimer !== null) {
+    clearTimeout(flyBuzzMaxTimer)
+    flyBuzzMaxTimer = null
+  }
+  try {
+    const ctx = getAudioContext()
+    const now = ctx.currentTime
+    const fadeSec = FLY_BUZZ.FADE_OUT_MS / 1000
+    gain.gain.cancelScheduledValues(now)
+    gain.gain.setValueAtTime(gain.gain.value, now)
+    gain.gain.linearRampToValueAtTime(0, now + fadeSec)
+    osc.stop(now + fadeSec)
+    lfo.stop(now + fadeSec)
+    // フェードアウト後にノードを切断して片付ける
+    setTimeout(() => {
+      try {
+        gain.disconnect()
+      } catch {
+        // すでに切断されている場合は無視
+      }
+    }, FLY_BUZZ.FADE_OUT_MS + 50)
+  } catch {
+    // AudioContext が閉じている場合などは無視
+  }
+}
+
+/**
+ * 羽音を鳴らし始める（落とした動物がハエのときだけ呼ぶ）。
+ * - 音がオフのときは鳴らさない
+ * - 前の羽音が残っていたら止めて、新しい羽音に置き換える（重ねない）
+ * - 最長 FLY_BUZZ.MAX_MS で自動的に止める（保険）
+ */
+export function startFlyBuzz(): void {
+  if (!soundEnabled) return
+  // 前の羽音を止めてから新しい羽音に置き換える
+  stopFlyBuzz()
+  const ctx = getAudioContext()
+  const gain = ctx.createGain()
+  const osc = ctx.createOscillator()
+  // 低めの「ブーン」。のこぎり波寄りで羽音の buzz にする
+  osc.type = 'sawtooth'
+  osc.frequency.value = FLY_BUZZ.FREQUENCY_HZ
+  // 音程をゆっくり揺らして、機械的な一音にしない
+  const lfo = ctx.createOscillator()
+  const lfoGain = ctx.createGain()
+  lfo.type = 'sine'
+  lfo.frequency.value = FLY_BUZZ.WOBBLE_RATE_HZ
+  lfoGain.gain.value = FLY_BUZZ.FREQUENCY_WOBBLE_HZ
+  lfo.connect(lfoGain)
+  lfoGain.connect(osc.frequency)
+  // 音量を少し揺らしてうるさくならないようにする
+  gain.gain.value = FLY_BUZZ.VOLUME
+  const volLfo = ctx.createOscillator()
+  const volLfoGain = ctx.createGain()
+  volLfo.type = 'sine'
+  volLfo.frequency.value = FLY_BUZZ.WOBBLE_RATE_HZ * 1.7
+  volLfoGain.gain.value = FLY_BUZZ.VOLUME_WOBBLE
+  volLfo.connect(volLfoGain)
+  volLfoGain.connect(gain.gain)
+  osc.connect(gain)
+  gain.connect(ctx.destination)
+  osc.start()
+  lfo.start()
+  volLfo.start()
+  flyBuzzNodes = { osc, lfo, gain }
+  // 最長時間の保険（止まる条件を取りこぼしても鳴り続けない）
+  flyBuzzMaxTimer = setTimeout(() => {
+    stopFlyBuzz()
+  }, FLY_BUZZ.MAX_MS)
+}
+
+/**
+ * 羽音が鳴っているか（テスト・確認用）。
+ */
+export function isFlyBuzzPlaying(): boolean {
+  return flyBuzzNodes !== null
+}
+
+/**
  * AudioContext を解放する（コンポーネント破棄時など）。
  */
 export function disposeAudio(): void {
+  // 鳴っている羽音を止める
+  stopFlyBuzz()
   if (audioContext) {
     audioContext.close()
     audioContext = null
