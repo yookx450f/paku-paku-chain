@@ -134,7 +134,7 @@ export function calculateRadius(species: SpeciesDef, growthStage: number, isGold
   if (isGolden) {
     radius *= GOLDEN.RADIUS_MULTIPLIER
   }
-  // タカは物理判定の半径を90%にする（2026-12-17 追加）
+  // タカは物理判定の半径を85%にする（2026-12-17 追加、0.9→0.85に変更）
   if (species.name === 'タカ') {
     radius *= HAWK_PHYSICS_RADIUS_RATIO
   }

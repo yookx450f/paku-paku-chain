@@ -142,8 +142,8 @@ export const PHYSICS = {
 /** 動物の絵の表示倍率（物理判定の丸より大きく表示する） */
 export const ART_DISPLAY_SCALE = 1.05
 
-/** タカの物理判定半径の倍率（2026-12-17 追加）。縦に並んだタカ同士の隙間を減らすため。 */
-export const HAWK_PHYSICS_RADIUS_RATIO = 0.9
+/** タカの物理判定半径の倍率（2026-12-17 追加）。縦に並んだタカ同士の隙間を減らすため。2026-12-17: 0.9 → 0.85（90%でも縦の隙間が少し気になったため） */
+export const HAWK_PHYSICS_RADIUS_RATIO = 0.85
 
 /** ハエの羽ばたき切り替え間隔（ミリ秒）。2026-12-15 追加、2026-12-16 に 200→300、300→500、500→300 へ変更 */
 export const FLY_FLAP_INTERVAL_MS = 300
