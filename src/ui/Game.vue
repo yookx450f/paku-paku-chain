@@ -183,7 +183,7 @@ function drop() {
   
   // 向きを決めて動物の状態を作成（2026-12-12 追加）
   const state = createAnimalState(nextSpecies.value, now, nextFacing.value)
-  const a = createAnimal(guideX, nextSpecies.value.radius, nextSpecies.value.color, nextSpecies.value.name, state)
+  const a = createAnimal(guideX, calculateRadius(nextSpecies.value, 1), nextSpecies.value.color, nextSpecies.value.name, state)
   animals.push(a)
   Matter.Composite.add(engine!.world, a.body)
   cooldownUntil = now + DROP_COOLDOWN_SEC * 1000
@@ -584,7 +584,7 @@ function loop(time: number) {
       ctx,
       animals,
       guideX,
-      nextSpecies.value.radius,
+      calculateRadius(nextSpecies.value, 1),
       nextSpecies.value.color,
       nextSpecies.value.name,
       scale,

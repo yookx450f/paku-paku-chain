@@ -1,4 +1,4 @@
-import { ECOSYSTEM, EAT_FACING, GOLDEN, EAT_GRACE_SEC, type SpeciesDef } from '../game/constants'
+import { ECOSYSTEM, EAT_FACING, GOLDEN, EAT_GRACE_SEC, HAWK_PHYSICS_RADIUS_RATIO, type SpeciesDef } from '../game/constants'
 import type { AnimalBody } from '../game/physics'
 import type { AnimalFacing } from './spawn'
 
@@ -133,6 +133,10 @@ export function calculateRadius(species: SpeciesDef, growthStage: number, isGold
   // 金色の動物は最大段階より一段大きくする
   if (isGolden) {
     radius *= GOLDEN.RADIUS_MULTIPLIER
+  }
+  // タカは物理判定の半径を90%にする（2026-12-17 追加）
+  if (species.name === 'タカ') {
+    radius *= HAWK_PHYSICS_RADIUS_RATIO
   }
   return radius
 }
