@@ -484,7 +484,7 @@ function drawChainDisplay(ctx: CanvasRenderingContext2D, display: ChainDisplay, 
   ctx.strokeText(text, x, y)
   ctx.fillText(text, x, y)
 
-  // ボーナス点（「+100」など）
+  // ボーナス点（「+500」など）
   ctx.font = `bold ${fontSize * 0.7}px sans-serif`
   const bonusWidth = ctx.measureText(bonusText).width
   const bonusX = Math.max(bonusWidth / 2 + 2, Math.min(display.x, BOX_WIDTH - bonusWidth / 2 - 2))

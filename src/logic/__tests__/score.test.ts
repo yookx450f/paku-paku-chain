@@ -131,21 +131,21 @@ describe('点数：連鎖ボーナス（chainBonus）', () => {
     expect(chainBonus(1)).toBe(0)
   })
 
-  it('2連鎖 = +100点', () => {
-    expect(chainBonus(2)).toBe(100)
+  it('2連鎖 = +500点', () => {
+    expect(chainBonus(2)).toBe(500)
   })
 
-  it('3連鎖 = +300点', () => {
-    expect(chainBonus(3)).toBe(300)
+  it('3連鎖 = +1500点', () => {
+    expect(chainBonus(3)).toBe(1500)
   })
 
-  it('4連鎖 = +600点', () => {
-    expect(chainBonus(4)).toBe(600)
+  it('4連鎖 = +3000点', () => {
+    expect(chainBonus(4)).toBe(3000)
   })
 
-  it('5連鎖以上 = +600点まで', () => {
-    expect(chainBonus(5)).toBe(600)
-    expect(chainBonus(10)).toBe(600)
+  it('5連鎖以上 = +3000点まで', () => {
+    expect(chainBonus(5)).toBe(3000)
+    expect(chainBonus(10)).toBe(3000)
   })
 })
 
@@ -158,7 +158,7 @@ describe('点数：recordEat（連鎖含む）', () => {
     expect(r1.points).toBe(10) // 基本点のみ
   })
 
-  it('8秒以内に自然な連鎖があれば2連鎖、+100点', () => {
+  it('8秒以内に自然な連鎖があれば2連鎖、+500点', () => {
     let state = createScoreState()
     // カマキリAがハエを食べる（基本点30、落とした時刻: 500）
     const r1 = recordEat(state, 2, 1, 1000, 'mantisA', 'fly1', 500)
@@ -167,8 +167,8 @@ describe('点数：recordEat（連鎖含む）', () => {
     // 既存のトカゲがカマキリAを食べる（1秒後、基本点60、落とした時刻: 300）
     const r2 = recordEat(state, 3, 1, 2000, 'lizard1', 'mantisA', 300)
     expect(r2.state.chain).toBe(2)
-    expect(r2.bonus).toBe(100)
-    expect(r2.points).toBe(160) // 基本点60 + ボーナス100
+    expect(r2.bonus).toBe(500)
+    expect(r2.points).toBe(560) // 基本点60 + ボーナス500
   })
 
   it('8秒を過ぎてから食べたら1から数え直す', () => {
@@ -195,32 +195,32 @@ describe('点数：recordEat（連鎖含む）', () => {
     const r1 = recordEat(state, 2, 1, 1000, 'mantisA', 'fly1', 500)
     state = r1.state
 
-    // 既存のトカゲがカマキリAを食べる（2連鎖、基本点60 + ボーナス100、落とした時刻: 300）
+    // 既存のトカゲがカマキリAを食べる（2連鎖、基本点60 + ボーナス500、落とした時刻: 300）
     const r2 = recordEat(state, 3, 1, 2000, 'lizard1', 'mantisA', 300)
     expect(r2.state.chain).toBe(2)
-    expect(r2.bonus).toBe(100)
+    expect(r2.bonus).toBe(500)
     state = r2.state
 
-    // 既存のヘビがトカゲを食べる（3連鎖、基本点100 + ボーナス300、落とした時刻: 100）
+    // 既存のヘビがトカゲを食べる（3連鎖、基本点100 + ボーナス1500、落とした時刻: 100）
     const r3 = recordEat(state, 4, 1, 3000, 'snake1', 'lizard1', 100)
     expect(r3.state.chain).toBe(3)
-    expect(r3.bonus).toBe(300)
+    expect(r3.bonus).toBe(1500)
     state = r3.state
 
-    // 既存のタカがヘビを食べる（4連鎖、基本点100 + ボーナス600、落とした時刻: 50）
+    // 既存のタカがヘビを食べる（4連鎖、基本点100 + ボーナス3000、落とした時刻: 50）
     const r4 = recordEat(state, 5, 1, 4000, 'hawk1', 'snake1', 50)
     expect(r4.state.chain).toBe(4)
-    expect(r4.bonus).toBe(600)
+    expect(r4.bonus).toBe(3000)
     state = r4.state
 
-    // 別のカマキリCがハエを食べる（5連鎖、基本点30 + ボーナス600、頭打ち）
+    // 別のカマキリCがハエを食べる（5連鎖、基本点30 + ボーナス3000、頭打ち）
     // 注：このテストでは5連鎖目を確認するため、候補を追加する
     // 実際には、タカがヘビを食べた後に、そのヘビを別の動物が食べる必要がある
     // ここではテストの簡略化のため、直接状態を設定する
     state.chainCandidates = [{ predatorId: 'hawk1', preyId: 'snake1', createdAt: 4000, predatorDroppedAt: 50 }]
     const r5 = recordEat(state, 5, 1, 5000, 'eagle1', 'hawk1', 10)
     expect(r5.state.chain).toBe(5)
-    expect(r5.bonus).toBe(600)
+    expect(r5.bonus).toBe(3000)
   })
 
   it('合計点数が正しく加算される', () => {
@@ -230,15 +230,15 @@ describe('点数：recordEat（連鎖含む）', () => {
     state = r1.state
     expect(state.score).toBe(30)
 
-    // 既存のトカゲがカマキリAを食べる（2連鎖、基本点60 + ボーナス100、落とした時刻: 300）
+    // 既存のトカゲがカマキリAを食べる（2連鎖、基本点60 + ボーナス500、落とした時刻: 300）
     const r2 = recordEat(state, 3, 1, 2000, 'lizard1', 'mantisA', 300)
     state = r2.state
-    expect(state.score).toBe(190)
+    expect(state.score).toBe(590)
 
-    // 既存のヘビがトカゲを食べる（3連鎖、基本点100 + ボーナス300、落とした時刻: 100）
+    // 既存のヘビがトカゲを食べる（3連鎖、基本点100 + ボーナス1500、落とした時刻: 100）
     const r3 = recordEat(state, 4, 1, 3000, 'snake1', 'lizard1', 100)
     state = r3.state
-    expect(state.score).toBe(590)
+    expect(state.score).toBe(2190)
   })
 })
 
@@ -329,7 +329,7 @@ describe('点数：連鎖判定（recordEat）', () => {
     // 既存のトカゲがカマキリAを食べる（1秒後、落とした時刻: 300）
     const r2 = recordEat(state, 2, 1, 2000, 'lizard1', 'mantisA', 300)
     expect(r2.state.chain).toBe(2)
-    expect(r2.bonus).toBe(100)
+    expect(r2.bonus).toBe(500)
   })
 
   it('次に食べるトカゲが落下中でも、前の食べることの前に落とされていたら2連鎖', () => {
@@ -435,7 +435,7 @@ describe('点数：連鎖判定（recordEat）', () => {
     // 既存のタカがヘビを食べる（落とした時刻: 50）
     const r4 = recordEat(state, 4, 1, 4000, 'hawk1', 'snake1', 50)
     expect(r4.state.chain).toBe(4)
-    expect(r4.bonus).toBe(600)
+    expect(r4.bonus).toBe(3000)
   })
 
   it('カマキリ、トカゲの順に落としてその順に食べたら連鎖なし', () => {
@@ -466,6 +466,6 @@ describe('点数：連鎖判定（recordEat）', () => {
     const r2 = recordEat(state, 2, 1, 2000, 'lizard1', 'mantisA', 500)
     // トカゲ（500）はカマキリ（800）より前に落としたので2連鎖
     expect(r2.state.chain).toBe(2)
-    expect(r2.bonus).toBe(100)
+    expect(r2.bonus).toBe(500)
   })
 })

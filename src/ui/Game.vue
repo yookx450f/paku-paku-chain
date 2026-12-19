@@ -599,6 +599,25 @@ function loop(time: number) {
       const goldenRadius = calculateRadius(predator.state.species, predator.state.growthStage, true)
       applyGrowth(predator, goldenRadius)
       goldenCount.value += 1
+      
+      // 連鎖判定（recordEat を呼ぶ）
+      const eatResult = prey.state.isGolden
+        ? { state: scoreState.value, points: goldenEatenScore(prey.state.species.tier, prey.state.growthStage), bonus: 0 }
+        : recordEat(scoreState.value, prey.state.species.tier, prey.state.growthStage, now, predator.state.id, prey.state.id, predator.state.droppedAt)
+      scoreState.value = eatResult.state
+      
+      // 連鎖表示と音（2026-12-19 追加）：2連鎖以上で「○連鎖！」とボーナス点を表示、連鎖音が鳴る
+      if (eatResult.bonus > 0) {
+        chainDisplay.value = {
+          chain: scoreState.value.chain,
+          bonus: eatResult.bonus,
+          x: prey.body.position.x,
+          y: prey.body.position.y,
+          startTime: now,
+        }
+        playChain(scoreState.value.chain)
+      }
+      
       // ボーナス点数（巣立ちボーナスと同じ）
       const goldenResult = recordGolden(scoreState.value, predator.state.species.tier)
       scoreState.value = goldenResult.state
