@@ -13,6 +13,8 @@ export interface ChainCandidate {
   preyId: string
   /** 候補を作った時刻（ms、performance.now() ベース） */
   createdAt: number
+  /** 捕食者が落とされた時刻（ms、performance.now() ベース）。自然な連鎖判定に使う */
+  predatorDroppedAt: number
 }
 
 /**
@@ -69,12 +71,13 @@ export function addChainCandidate(
   predatorId: string,
   preyId: string,
   now: number,
+  predatorDroppedAt: number,
 ): ChainCandidate[] {
   // 同じ組み合わせの候補がある場合は置き換える
   const filtered = candidates.filter(
     (c) => !(c.predatorId === predatorId && c.preyId === preyId),
   )
-  return [...filtered, { predatorId, preyId, createdAt: now }]
+  return [...filtered, { predatorId, preyId, createdAt: now, predatorDroppedAt }]
 }
 
 /**
@@ -203,6 +206,7 @@ export function recordEat(
   now: number,
   predatorId: string,
   preyId: string,
+  predatorDroppedAt: number,
 ): { state: ScoreState; points: number; bonus: number } {
   // 期限切れの候補を除去
   const validCandidates = removeExpiredCandidates(state.chainCandidates, now)
@@ -217,8 +221,13 @@ export function recordEat(
   let chain = 1
 
   if (matched) {
-    // 候補が存在し、かつ期限切れでない場合のみ連鎖
-    chain = state.chain + 1
+    // 自然な連鎖の条件：次に食べる動物（捕食者）が、食べられる動物（獲物）が落とされる前から盤面にいた場合
+    // matched.predatorDroppedAt は「前の食べること」の捕食者（＝今回の獲物）が落とされた時刻
+    // predatorDroppedAt は「今回の食べる動物」が落とされた時刻
+    // 条件：predatorDroppedAt < matched.predatorDroppedAt（今回の捕食者が前の獲物より前に落とされている）
+    if (predatorDroppedAt < matched.predatorDroppedAt) {
+      chain = state.chain + 1
+    }
   }
 
   const base = eatScore(preyTier, preyGrowthStage)
@@ -226,7 +235,7 @@ export function recordEat(
   const points = base + bonus
 
   // 新しい候補を追加（今食べた動物の個体を候補として残す）
-  const newCandidates = addChainCandidate(validCandidates, predatorId, preyId, now)
+  const newCandidates = addChainCandidate(validCandidates, predatorId, preyId, now, predatorDroppedAt)
 
   return {
     state: {

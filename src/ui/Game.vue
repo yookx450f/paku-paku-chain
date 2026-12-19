@@ -659,7 +659,7 @@ function loop(time: number) {
       // 食べた点数（連鎖含む）。金色の動物が食われた場合は2倍
       const eatResult = prey.state.isGolden
         ? { state: scoreState.value, points: goldenEatenScore(prey.state.species.tier, prey.state.growthStage), bonus: 0 }
-        : recordEat(scoreState.value, prey.state.species.tier, prey.state.growthStage, now, predator.state.id, prey.state.id)
+        : recordEat(scoreState.value, prey.state.species.tier, prey.state.growthStage, now, predator.state.id, prey.state.id, predator.state.droppedAt)
       scoreState.value = eatResult.state
       // 連鎖表示と音（2026-12-19 追加）：2連鎖以上で「○連鎖！」とボーナス点を表示、連鎖音が鳴る
       if (eatResult.bonus > 0) {
