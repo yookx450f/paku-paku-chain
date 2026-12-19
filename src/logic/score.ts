@@ -1,14 +1,35 @@
 import { T3, GOLDEN, CHAIN } from '../game/constants'
 
 /**
+ * 連鎖候補（2026-12-19 追加）。
+ * 動物が食べるたびに、その個体を候補として残す。
+ * 関係のない場所で別の動物が食べても、前の候補は消さない。
+ * 候補は CHAIN.WINDOW_SEC（8秒）で期限切れ。
+ */
+export interface ChainCandidate {
+  /** 食べた動物（捕食者）の個体ID */
+  predatorId: string
+  /** 食べられた動物（獲物）の個体ID */
+  preyId: string
+  /** 候補を作った時刻（ms、performance.now() ベース） */
+  createdAt: number
+}
+
+/**
  * 点数と連鎖の状態。
  *
  * 2026-12-19: 既存の「コンボ」を「連鎖」に整理した。
  * - 受付時間を 3秒 → 2.5秒（CHAIN.WINDOW_SEC）に変更。
  * - コンボ倍率（2コンボで2倍、以降2倍頭打ち）は廃止し、
- *   代わりに連鎖ボーナス（2連鎖+100、3連鎖+200、4連鎖+300、5連鎖以上+400）を
+ *   代わりに連鎖ボーナス（2連鎖+100、3連鎖+300、4連鎖+600）を
  *   食べた得点に「加算」する形へ寄せた。倍率とボーナスの二重計上をなくすため。
  * - 金色になる食べ方も連鎖の1回として数える。
+ *
+ * 2026-12-19: 連鎖の条件を緩和した。
+ * - 連鎖候補を複数持てるようにした（chainCandidates）。
+ * - 関係のない食べることでは候補を消さない。
+ * - 候補は8秒（CHAIN.WINDOW_SEC）で期限切れ。
+ * - 着地判定では候補から外さない（前の食べることの前に落とされていればよい）。
  */
 export interface ScoreState {
   /** 合計点数 */
@@ -21,13 +42,53 @@ export interface ScoreState {
   lastEatenAnimalId: string | null
   /** 前回食べた動物の1つ上の動物の個体ID（2026-12-19 追加）。自然な連鎖判定に使う */
   lastPredatorId: string | null
+  /** 連鎖候補のリスト（2026-12-19 追加）。複数持てる */
+  chainCandidates: ChainCandidate[]
 }
 
 /**
  * 点数と連鎖の状態を新規作成する。
  */
 export function createScoreState(): ScoreState {
-  return { score: 0, chain: 0, lastEatTime: 0, lastEatenAnimalId: null, lastPredatorId: null }
+  return { score: 0, chain: 0, lastEatTime: 0, lastEatenAnimalId: null, lastPredatorId: null, chainCandidates: [] }
+}
+
+/**
+ * 連鎖候補を追加する（純粋関数）。
+ * 動物が食べるたびに、その個体を候補として残す。
+ * 既存の候補と同じ捕食者・獲物の組み合わせがある場合は、新しい候補で置き換える。
+ *
+ * @param candidates 現在の候補リスト
+ * @param predatorId 食べた動物の個体ID
+ * @param preyId 食べられた動物の個体ID
+ * @param now 現在の時刻（ms）
+ * @returns 更新後の候補リスト
+ */
+export function addChainCandidate(
+  candidates: ChainCandidate[],
+  predatorId: string,
+  preyId: string,
+  now: number,
+): ChainCandidate[] {
+  // 同じ組み合わせの候補がある場合は置き換える
+  const filtered = candidates.filter(
+    (c) => !(c.predatorId === predatorId && c.preyId === preyId),
+  )
+  return [...filtered, { predatorId, preyId, createdAt: now }]
+}
+
+/**
+ * 期限切れの候補を除去する（純粋関数）。
+ *
+ * @param candidates 現在の候補リスト
+ * @param now 現在の時刻（ms）
+ * @returns 期限切れでない候補だけのリスト
+ */
+export function removeExpiredCandidates(
+  candidates: ChainCandidate[],
+  now: number,
+): ChainCandidate[] {
+  return candidates.filter((c) => now - c.createdAt <= CHAIN.WINDOW_SEC * 1000)
 }
 
 /**
@@ -35,9 +96,9 @@ export function createScoreState(): ScoreState {
  *
  * ルール：
  * - 動物が食べたら連鎖の数え始め（1連鎖）。
- * - 前回食べてから CHAIN.WINDOW_SEC 秒以内に別の動物が食べたら連鎖数+1。
- * - CHAIN.WINDOW_SEC 秒を過ぎたら連鎖は終わり、次に食べたときは1から数え直す。
- * - 初回（lastEatTime === 0）は1として扱う。
+ * - 前の食べることが起きた時点で、すでに盤面にいて落としていた動物が今食べられる場合のみ連鎖。
+ * - 候補が複数ある場合、成立する候補があれば連鎖になる。
+ * - 候補は8秒で期限切れ。
  *
  * @param state 現在の状態
  * @param now 現在の時刻（ms、performance.now() ベース）
@@ -45,14 +106,29 @@ export function createScoreState(): ScoreState {
  */
 export function nextChain(state: ScoreState, now: number, predatorId: string, preyId: string): number {
   if (state.lastEatTime === 0) return 1
-  if (now - state.lastEatTime > CHAIN.WINDOW_SEC * 1000) return 1
-  
-  // 自然な連鎖判定：前の食べることが起きた時点で、すでに盤面にいて着地していた、1つ上の動物が今食べられる場合のみ連鎖
-  if (state.lastEatenAnimalId === preyId && state.lastPredatorId === predatorId) {
-    return state.chain + 1
+
+  // 候補から今食べられる動物を探す
+  const matched = state.chainCandidates.find((c) => c.preyId === preyId)
+
+  if (!matched) {
+    // 候補がない、または候補の獲物が今食べられる動物ではない
+    return 1
   }
-  
-  return 1
+
+  // 候補の捕食者が今食べる動物と一致するかチェック
+  if (matched.predatorId !== predatorId) {
+    // 別のカマキリBをトカゲが食べた場合は連鎖にしない
+    return 1
+  }
+
+  // 候補が期限切れでないかチェック
+  if (now - matched.createdAt > CHAIN.WINDOW_SEC * 1000) {
+    // 8秒を過ぎたら連鎖にしない
+    return 1
+  }
+
+  // 連鎖成立：現在の連鎖数+1
+  return state.chain + 1
 }
 
 /**
@@ -60,9 +136,9 @@ export function nextChain(state: ScoreState, now: number, predatorId: string, pr
  *
  * - 1連鎖：0点（ボーナスなし）
  * - 2連鎖：+100点
- * - 3連鎖：+200点
- * - 4連鎖：+300点
- * - 5連鎖以上：+400点まで
+ * - 3連鎖：+300点
+ * - 4連鎖：+600点
+ * - 5連鎖以上：+600点まで
  *
  * @param chain 連鎖数
  * @returns ボーナス点
@@ -108,10 +184,10 @@ export function goldenBonus(predatorTier: number): number {
  *
  * ルール：
  * - 動物が食べたら連鎖の数え始め（1連鎖）。
- * - 前回食べてから CHAIN.WINDOW_SEC 秒以内に別の動物が食べたら連鎖数+1。
- * - CHAIN.WINDOW_SEC 秒を過ぎたら連鎖は終わり、次に食べたときは1から数え直す。
- * - 食べた得点に連鎖ボーナス（2連鎖+100〜5連鎖以上+400）を加算する。
- *   既存のコンボ倍率（2コンボで2倍）は廃止し、ボーナスへ寄せた。
+ * - 前の食べることが起きた時点で、すでに盤面にいて落としていた動物が今食べられる場合のみ連鎖。
+ * - 候補が複数ある場合、成立する候補があれば連鎖になる。
+ * - 候補は8秒で期限切れ。
+ * - 食べた得点に連鎖ボーナス（2連鎖+100、3連鎖+300、4連鎖+600）を加算する。
  * - 育ちボーナスと金色ボーナスには連鎖ボーナスをかけない（呼び出し側で）。
  *
  * @param state 現在の点数と連鎖の状態
@@ -128,10 +204,29 @@ export function recordEat(
   predatorId: string,
   preyId: string,
 ): { state: ScoreState; points: number; bonus: number } {
-  const chain = nextChain(state, now, predatorId, preyId)
+  // 期限切れの候補を除去
+  const validCandidates = removeExpiredCandidates(state.chainCandidates, now)
+
+  // 今食べられる動物（preyId）が、候補の捕食者（predatorId）と一致するかチェック
+  // 例：カマキリAがハエを食べた後、トカゲがカマキリAを食べる
+  // 候補：捕食者＝カマキリA、獲物＝ハエ
+  // 今回：捕食者＝トカゲ、獲物＝カマキリA
+  // 候補の捕食者（カマキリA）と今回の獲物（カマキリA）が一致 → 2連鎖
+  const matched = validCandidates.find((c) => c.predatorId === preyId)
+
+  let chain = 1
+
+  if (matched) {
+    // 候補が存在し、かつ期限切れでない場合のみ連鎖
+    chain = state.chain + 1
+  }
+
   const base = eatScore(preyTier, preyGrowthStage)
   const bonus = chainBonus(chain)
   const points = base + bonus
+
+  // 新しい候補を追加（今食べた動物の個体を候補として残す）
+  const newCandidates = addChainCandidate(validCandidates, predatorId, preyId, now)
 
   return {
     state: {
@@ -140,6 +235,7 @@ export function recordEat(
       lastEatTime: now,
       lastEatenAnimalId: preyId,
       lastPredatorId: predatorId,
+      chainCandidates: newCandidates,
     },
     points,
     bonus,

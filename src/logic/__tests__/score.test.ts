@@ -10,6 +10,8 @@ import {
   eatScore,
   growBonus,
   goldenBonus,
+  addChainCandidate,
+  removeExpiredCandidates,
 } from '../score'
 import { GOLDEN, CHAIN } from '../../game/constants'
 
@@ -91,31 +93,36 @@ describe('点数：連鎖（nextChain）', () => {
     expect(nextChain(state, 1000, 'predator1', 'prey1')).toBe(1)
   })
 
-  it('4秒以内に自然な連鎖があれば連鎖数が増える', () => {
+  it('8秒以内に自然な連鎖があれば連鎖数が増える', () => {
     let state = createScoreState()
-    const r1 = recordEat(state, 1, 1, 1000, 'predator1', 'prey1')
+    // カマキリAがハエを食べる
+    const r1 = recordEat(state, 1, 1, 1000, 'mantisA', 'fly1')
     state = r1.state
     expect(state.chain).toBe(1)
 
-    const r2 = recordEat(state, 1, 1, 2000, 'predator1', 'prey1') // 1秒後、同じ個体
+    // 既存のトカゲがカマキリAを食べる（1秒後）
+    const r2 = recordEat(state, 2, 1, 2000, 'lizard1', 'mantisA')
     expect(r2.state.chain).toBe(2)
   })
 
-  it('4秒を過ぎたら1から数え直す', () => {
+  it('8秒を過ぎたら1から数え直す', () => {
     let state = createScoreState()
-    const r1 = recordEat(state, 1, 1, 1000, 'predator1', 'prey1')
+    // カマキリAがハエを食べる
+    const r1 = recordEat(state, 1, 1, 1000, 'mantisA', 'fly1')
     state = r1.state
 
-    const r2 = recordEat(state, 1, 1, 2000, 'predator1', 'prey1') // 1秒後、2連鎖
+    // 既存のトカゲがカマキリAを食べる（1秒後、2連鎖）
+    const r2 = recordEat(state, 2, 1, 2000, 'lizard1', 'mantisA')
     expect(r2.state.chain).toBe(2)
     state = r2.state
 
-    const r3 = recordEat(state, 1, 1, 6001, 'predator1', 'prey1') // 4秒後（4秒超過）→ 1連鎖に戻る
+    // 8秒後に別のカマキリBがハエを食べる → 1連鎖に戻る
+    const r3 = recordEat(state, 1, 1, 10001, 'mantisB', 'fly2')
     expect(r3.state.chain).toBe(1)
   })
 
-  it('CHAIN.WINDOW_SEC は4秒', () => {
-    expect(CHAIN.WINDOW_SEC).toBe(4)
+  it('CHAIN.WINDOW_SEC は8秒', () => {
+    expect(CHAIN.WINDOW_SEC).toBe(8)
   })
 })
 
@@ -151,111 +158,281 @@ describe('点数：recordEat（連鎖含む）', () => {
     expect(r1.points).toBe(10) // 基本点のみ
   })
 
-  it('4秒以内に自然な連鎖があれば2連鎖、+100点', () => {
+  it('8秒以内に自然な連鎖があれば2連鎖、+100点', () => {
     let state = createScoreState()
-    const r1 = recordEat(state, 1, 1, 1000, 'predator1', 'prey1')
+    // カマキリAがハエを食べる（基本点30）
+    const r1 = recordEat(state, 2, 1, 1000, 'mantisA', 'fly1')
     state = r1.state
 
-    const r2 = recordEat(state, 1, 1, 2000, 'predator1', 'prey1') // 1秒後、同じ個体
+    // 既存のトカゲがカマキリAを食べる（1秒後、基本点60）
+    const r2 = recordEat(state, 3, 1, 2000, 'lizard1', 'mantisA')
     expect(r2.state.chain).toBe(2)
     expect(r2.bonus).toBe(100)
-    expect(r2.points).toBe(110) // 基本点10 + ボーナス100
+    expect(r2.points).toBe(160) // 基本点60 + ボーナス100
   })
 
-  it('4秒を過ぎてから食べたら1から数え直す', () => {
+  it('8秒を過ぎてから食べたら1から数え直す', () => {
     let state = createScoreState()
-    const r1 = recordEat(state, 1, 1, 1000, 'predator1', 'prey1')
+    // カマキリAがハエを食べる（基本点30）
+    const r1 = recordEat(state, 2, 1, 1000, 'mantisA', 'fly1')
     state = r1.state
 
-    const r2 = recordEat(state, 1, 1, 2000, 'predator1', 'prey1') // 1秒後、2連鎖
+    // 既存のトカゲがカマキリAを食べる（1秒後、2連鎖）
+    const r2 = recordEat(state, 3, 1, 2000, 'lizard1', 'mantisA')
     expect(r2.state.chain).toBe(2)
     state = r2.state
 
-    const r3 = recordEat(state, 1, 1, 6001, 'predator1', 'prey1') // 4秒後（4秒超過）→ 1連鎖
+    // 8秒後に別のカマキリBがハエを食べる → 1連鎖（基本点30）
+    const r3 = recordEat(state, 2, 1, 10001, 'mantisB', 'fly2')
     expect(r3.state.chain).toBe(1)
     expect(r3.bonus).toBe(0)
-    expect(r3.points).toBe(10)
+    expect(r3.points).toBe(30)
   })
 
   it('3連鎖、4連鎖のボーナスが決まりどおり', () => {
     let state = createScoreState()
-    // 1連鎖目
-    const r1 = recordEat(state, 1, 1, 1000, 'predator1', 'prey1')
+    // カマキリAがハエを食べる（1連鎖、基本点30）
+    const r1 = recordEat(state, 2, 1, 1000, 'mantisA', 'fly1')
     state = r1.state
 
-    // 2連鎖目（+100）
-    const r2 = recordEat(state, 1, 1, 2000, 'predator1', 'prey1')
+    // 既存のトカゲがカマキリAを食べる（2連鎖、基本点60 + ボーナス100）
+    const r2 = recordEat(state, 3, 1, 2000, 'lizard1', 'mantisA')
     expect(r2.state.chain).toBe(2)
     expect(r2.bonus).toBe(100)
     state = r2.state
 
-    // 3連鎖目（+300）
-    const r3 = recordEat(state, 1, 1, 3000, 'predator1', 'prey1')
+    // 既存のヘビがトカゲを食べる（3連鎖、基本点100 + ボーナス300）
+    const r3 = recordEat(state, 4, 1, 3000, 'snake1', 'lizard1')
     expect(r3.state.chain).toBe(3)
     expect(r3.bonus).toBe(300)
     state = r3.state
 
-    // 4連鎖目（+600）
-    const r4 = recordEat(state, 1, 1, 4000, 'predator1', 'prey1')
+    // 既存のタカがヘビを食べる（4連鎖、基本点100 + ボーナス600）
+    const r4 = recordEat(state, 5, 1, 4000, 'hawk1', 'snake1')
     expect(r4.state.chain).toBe(4)
     expect(r4.bonus).toBe(600)
     state = r4.state
 
-    // 5連鎖目（+600、頭打ち）
-    const r5 = recordEat(state, 1, 1, 5000, 'predator1', 'prey1')
+    // 別のカマキリCがハエを食べる（5連鎖、基本点30 + ボーナス600、頭打ち）
+    // 注：このテストでは5連鎖目を確認するため、候補を追加する
+    // 実際には、タカがヘビを食べた後に、そのヘビを別の動物が食べる必要がある
+    // ここではテストの簡略化のため、直接状態を設定する
+    state.chainCandidates = [{ predatorId: 'hawk1', preyId: 'snake1', createdAt: 4000 }]
+    const r5 = recordEat(state, 5, 1, 5000, 'eagle1', 'hawk1')
     expect(r5.state.chain).toBe(5)
     expect(r5.bonus).toBe(600)
   })
 
   it('合計点数が正しく加算される', () => {
     let state = createScoreState()
-    // 1回目：10点（1連鎖、ボーナスなし）
-    const r1 = recordEat(state, 1, 1, 1000, 'predator1', 'prey1')
+    // カマキリAがハエを食べる（1連鎖、基本点30）
+    const r1 = recordEat(state, 2, 1, 1000, 'mantisA', 'fly1')
     state = r1.state
-    expect(state.score).toBe(10)
+    expect(state.score).toBe(30)
 
-    // 2回目：110点（2連鎖、基本点10 + ボーナス100）
-    const r2 = recordEat(state, 1, 1, 2000, 'predator1', 'prey1')
+    // 既存のトカゲがカマキリAを食べる（2連鎖、基本点60 + ボーナス100）
+    const r2 = recordEat(state, 3, 1, 2000, 'lizard1', 'mantisA')
     state = r2.state
-    expect(state.score).toBe(120)
+    expect(state.score).toBe(190)
 
-    // 3回目：310点（3連鎖、基本点10 + ボーナス300）
-    const r3 = recordEat(state, 1, 1, 3000, 'predator1', 'prey1')
+    // 既存のヘビがトカゲを食べる（3連鎖、基本点100 + ボーナス300）
+    const r3 = recordEat(state, 4, 1, 3000, 'snake1', 'lizard1')
     state = r3.state
-    expect(state.score).toBe(430)
+    expect(state.score).toBe(590)
   })
 })
 
 describe('点数：recordGrow（育ちボーナス、連鎖ボーナスをかけない）', () => {
   it('育ちボーナスは連鎖ボーナスをかけない', () => {
     let state = createScoreState()
-    // 2連鎖の状態にする
-    const r1 = recordEat(state, 1, 1, 1000, 'predator1', 'prey1')
+    // カマキリAがハエを食べる
+    const r1 = recordEat(state, 1, 1, 1000, 'mantisA', 'fly1')
     state = r1.state
-    const r2 = recordEat(state, 1, 1, 2000, 'predator1', 'prey1')
+    // 既存のトカゲがカマキリAを食べる（2連鎖）
+    const r2 = recordEat(state, 2, 1, 2000, 'lizard1', 'mantisA')
     state = r2.state
     expect(state.chain).toBe(2)
 
-    // 育ちボーナス：ハエ = 50点（連鎖ボーナスをかけない）
-    const r3 = recordGrow(state, 1)
-    expect(r3.bonus).toBe(50)
-    expect(r3.state.score).toBe(state.score + 50)
+    // 育ちボーナス：トカゲ = 200点（連鎖ボーナスをかけない）
+    const r3 = recordGrow(state, 3)
+    expect(r3.bonus).toBe(200)
+    expect(r3.state.score).toBe(state.score + 200)
   })
 })
 
 describe('点数：recordGolden（金色ボーナス、連鎖ボーナスをかけない）', () => {
   it('金色ボーナスは連鎖ボーナスをかけない', () => {
     let state = createScoreState()
-    // 2連鎖の状態にする
-    const r1 = recordEat(state, 1, 1, 1000, 'predator1', 'prey1')
+    // カマキリAがハエを食べる
+    const r1 = recordEat(state, 1, 1, 1000, 'mantisA', 'fly1')
     state = r1.state
-    const r2 = recordEat(state, 1, 1, 2000, 'predator1', 'prey1')
+    // 既存のトカゲがカマキリAを食べる（2連鎖）
+    const r2 = recordEat(state, 2, 1, 2000, 'lizard1', 'mantisA')
     state = r2.state
     expect(state.chain).toBe(2)
 
-    // 金色ボーナス：ハエ = 100点（連鎖ボーナスをかけない）
-    const r3 = recordGolden(state, 1)
-    expect(r3.bonus).toBe(100)
-    expect(r3.state.score).toBe(state.score + 100)
+    // 金色ボーナス：トカゲ = 400点（連鎖ボーナスをかけない）
+    const r3 = recordGolden(state, 3)
+    expect(r3.bonus).toBe(400)
+    expect(r3.state.score).toBe(state.score + 400)
+  })
+})
+
+describe('点数：連鎖候補（addChainCandidate, removeExpiredCandidates）', () => {
+  it('候補を追加できる', () => {
+    const candidates = addChainCandidate([], 'predator1', 'prey1', 1000)
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0].predatorId).toBe('predator1')
+    expect(candidates[0].preyId).toBe('prey1')
+    expect(candidates[0].createdAt).toBe(1000)
+  })
+
+  it('同じ組み合わせの候補は置き換わる', () => {
+    let candidates = addChainCandidate([], 'predator1', 'prey1', 1000)
+    candidates = addChainCandidate(candidates, 'predator1', 'prey1', 2000)
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0].createdAt).toBe(2000)
+  })
+
+  it('異なる組み合わせの候補は残る', () => {
+    let candidates = addChainCandidate([], 'predator1', 'prey1', 1000)
+    candidates = addChainCandidate(candidates, 'predator2', 'prey2', 2000)
+    expect(candidates).toHaveLength(2)
+  })
+
+  it('期限切れの候補を除去できる', () => {
+    let candidates = addChainCandidate([], 'predator1', 'prey1', 1000)
+    candidates = addChainCandidate(candidates, 'predator2', 'prey2', 2000)
+    // 8秒後：1000の候補は期限切れ、2000の候補は有効
+    const valid = removeExpiredCandidates(candidates, 9001)
+    expect(valid).toHaveLength(1)
+    expect(valid[0].predatorId).toBe('predator2')
+  })
+
+  it('8秒以内の候補は残る', () => {
+    const candidates = addChainCandidate([], 'predator1', 'prey1', 1000)
+    const valid = removeExpiredCandidates(candidates, 8999)
+    expect(valid).toHaveLength(1)
+  })
+})
+
+describe('点数：連鎖判定（recordEat）', () => {
+  it('カマキリAがハエを食べ、そのカマキリAを既存のトカゲが食べたら2連鎖', () => {
+    let state = createScoreState()
+    // カマキリAがハエを食べる
+    const r1 = recordEat(state, 1, 1, 1000, 'mantisA', 'fly1')
+    state = r1.state
+    expect(state.chain).toBe(1)
+
+    // 既存のトカゲがカマキリAを食べる（1秒後）
+    const r2 = recordEat(state, 2, 1, 2000, 'lizard1', 'mantisA')
+    expect(r2.state.chain).toBe(2)
+    expect(r2.bonus).toBe(100)
+  })
+
+  it('次に食べるトカゲが落下中でも、前の食べることの前に落とされていたら2連鎖', () => {
+    let state = createScoreState()
+    // カマキリAがハエを食べる
+    const r1 = recordEat(state, 1, 1, 1000, 'mantisA', 'fly1')
+    state = r1.state
+
+    // 既存のトカゲがカマキリAを食べる（1秒後、落下中でもOK）
+    const r2 = recordEat(state, 2, 1, 2000, 'lizard1', 'mantisA')
+    expect(r2.state.chain).toBe(2)
+  })
+
+  it('関係のない場所で別の動物が食べても、候補が消えずに2連鎖になる', () => {
+    let state = createScoreState()
+    // カマキリAがハエを食べる
+    const r1 = recordEat(state, 1, 1, 1000, 'mantisA', 'fly1')
+    state = r1.state
+
+    // 関係のない場所で別の動物が食べる
+    const r2 = recordEat(state, 1, 1, 1500, 'mantisB', 'fly2')
+    state = r2.state
+    expect(state.chain).toBe(1) // 関係のない食べることなので連鎖しない
+
+    // 既存のトカゲがカマキリAを食べる（2秒後）
+    const r3 = recordEat(state, 2, 1, 2000, 'lizard1', 'mantisA')
+    expect(r3.state.chain).toBe(2) // 候補が残っているので2連鎖
+  })
+
+  it('7秒後に食べられても2連鎖になる', () => {
+    let state = createScoreState()
+    // カマキリAがハエを食べる
+    const r1 = recordEat(state, 1, 1, 1000, 'mantisA', 'fly1')
+    state = r1.state
+
+    // 7秒後に既存のトカゲがカマキリAを食べる
+    const r2 = recordEat(state, 2, 1, 8000, 'lizard1', 'mantisA')
+    expect(r2.state.chain).toBe(2)
+  })
+
+  it('8秒を過ぎたら連鎖なし', () => {
+    let state = createScoreState()
+    // カマキリAがハエを食べる
+    const r1 = recordEat(state, 1, 1, 1000, 'mantisA', 'fly1')
+    state = r1.state
+
+    // 8秒後に既存のトカゲがカマキリAを食べる
+    const r2 = recordEat(state, 2, 1, 9001, 'lizard1', 'mantisA')
+    expect(r2.state.chain).toBe(1) // 8秒を過ぎたので連鎖しない
+  })
+
+  it('2匹続けて落としてそれぞれが食べたら連鎖なし', () => {
+    let state = createScoreState()
+    // カマキリAがハエを食べる
+    const r1 = recordEat(state, 1, 1, 1000, 'mantisA', 'fly1')
+    state = r1.state
+
+    // 別のカマキリBがハエを食べる
+    const r2 = recordEat(state, 1, 1, 1500, 'mantisB', 'fly2')
+    state = r2.state
+    expect(state.chain).toBe(1) // 関係のない食べることなので連鎖しない
+  })
+
+  it('別のカマキリBをトカゲが食べたら連鎖なし', () => {
+    let state = createScoreState()
+    // カマキリAがハエを食べる
+    const r1 = recordEat(state, 1, 1, 1000, 'mantisA', 'fly1')
+    state = r1.state
+
+    // 別のカマキリBをトカゲが食べる
+    const r2 = recordEat(state, 2, 1, 2000, 'lizard1', 'mantisB')
+    expect(r2.state.chain).toBe(1) // 別のカマキリなので連鎖しない
+  })
+
+  it('カマキリAがハエを食べた後、別のカマキリBをトカゲが食べた場合は連鎖なし', () => {
+    let state = createScoreState()
+    // カマキリAがハエを食べる
+    const r1 = recordEat(state, 1, 1, 1000, 'mantisA', 'fly1')
+    state = r1.state
+
+    // 別のカマキリBをトカゲが食べる（カマキリAではない）
+    const r2 = recordEat(state, 2, 1, 2000, 'lizard1', 'mantisB')
+    // 候補の捕食者（カマキリA）と今回の獲物（カマキリB）が一致しないので連鎖しない
+    expect(r2.state.chain).toBe(1)
+  })
+
+  it('3連鎖、4連鎖も同じ考え方で成立する', () => {
+    let state = createScoreState()
+    // カマキリAがハエを食べる
+    const r1 = recordEat(state, 1, 1, 1000, 'mantisA', 'fly1')
+    state = r1.state
+
+    // 既存のトカゲがカマキリAを食べる
+    const r2 = recordEat(state, 2, 1, 2000, 'lizard1', 'mantisA')
+    expect(r2.state.chain).toBe(2)
+    state = r2.state
+
+    // 既存のヘビがトカゲを食べる
+    const r3 = recordEat(state, 3, 1, 3000, 'snake1', 'lizard1')
+    expect(r3.state.chain).toBe(3)
+    state = r3.state
+
+    // 既存のタカがヘビを食べる
+    const r4 = recordEat(state, 4, 1, 4000, 'hawk1', 'snake1')
+    expect(r4.state.chain).toBe(4)
+    expect(r4.bonus).toBe(600)
   })
 })

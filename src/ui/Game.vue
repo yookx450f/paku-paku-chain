@@ -319,6 +319,8 @@ function restart() {
   rustlingLizards.clear()
   fallingLizards.clear()
   landedLizards.clear()
+  // 連鎖候補をリセット（2026-12-19 追加）
+  scoreState.value = createScoreState()
   
   if (engine) {
     Matter.Composite.clear(engine.world, false)
@@ -670,6 +672,16 @@ function loop(time: number) {
         }
         playChain(scoreState.value.chain)
       }
+      // 開発用コンソール記録（2026-12-19 追加）：連鎖候補と連鎖成立を記録
+      if (isDev) {
+        const candidates = scoreState.value.chainCandidates
+        const matched = candidates.find((c) => c.preyId === prey.state.id)
+        if (matched) {
+          console.log(`[連鎖候補] ${predator.state.species.name}(${predator.state.id}) が ${prey.state.species.name}(${prey.state.id}) を食べた → 連鎖${scoreState.value.chain}`)
+        } else {
+          console.log(`[連鎖候補なし] ${predator.state.species.name}(${predator.state.id}) が ${prey.state.species.name}(${prey.state.id}) を食べた → 連鎖${scoreState.value.chain}`)
+        }
+      }
       devLog(
         `[食べた] ${predator.name} が ${prey.name} を食べました（段階${predator.state.growthStage}、消化 ${((result.newState.digestionEndTime - now) / 1000).toFixed(1)}秒、${eatResult.points}点、連鎖${scoreState.value.chain}）`,
       )
@@ -728,6 +740,16 @@ function loop(time: number) {
   // 連鎖表示の更新（2026-12-19 追加）：0.8秒たったら消す
   if (chainDisplay.value && now - chainDisplay.value.startTime >= CHAIN.DISPLAY_DURATION_MS) {
     chainDisplay.value = null
+  }
+
+  // 連鎖候補の期限切れチェック（2026-12-19 追加）
+  if (isDev && scoreState.value.chainCandidates.length > 0) {
+    const expired = scoreState.value.chainCandidates.filter(
+      (c) => now - c.createdAt > CHAIN.WINDOW_SEC * 1000,
+    )
+    if (expired.length > 0) {
+      console.log(`[連鎖候補期限切れ] ${expired.length}件が期限切れになりました`)
+    }
   }
 
   const canvas = canvasRef.value
