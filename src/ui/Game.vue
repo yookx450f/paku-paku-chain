@@ -8,7 +8,6 @@ import {
   PHYSICS,
   GOLDEN,
   FLY_BUZZ,
-  LIZARD_RUSTLE,
   ECOSYSTEM,
   type SpeciesDef,
 } from '../game/constants'
@@ -137,6 +136,12 @@ const hissingSnakes = new Map<Matter.Body, number>()
 /** トカゲが着地したことを記録する（Body → 最後に鳴らした時刻ms）。2026-12-19 追加 */
 const rustlingLizards = new Map<Matter.Body, number>()
 
+/** 落下中のトカゲ（Body → 落下開始時刻ms）。初回着地判定に使う。2026-12-19 追加 */
+const fallingLizards = new Map<Matter.Body, number>()
+
+/** 初回着地で鳴らしたトカゲ（Body → 鳴らした時刻ms）。2026-12-19 追加 */
+const landedLizards = new Set<Matter.Body>()
+
 /** 星エフェクト（巣立ち・食べられた表現）。物理の対象から外したあと表示し続ける。 */
 const starEffects: StarEffect[] = []
 
@@ -165,10 +170,12 @@ function updateAnimalSounds(now: number) {
     const stillAlive = animals.some((a) => a.body === body)
     if (!stillAlive) hissingSnakes.delete(body)
   }
-  // トカゲ：着地（床や他の動物に当たった）を判定して鳴らす
+  // トカゲ：落下中のトカゲが最初に床や他の動物へ着地したときだけ1回鳴らす
   for (const a of animals) {
     if (a.state.species.name !== 'トカゲ') continue
     const body = a.body
+    
+    // 落下中かどうかを判定（床や他の動物に触れていない）
     const touchedFloor = body.position.y >= BOX_HEIGHT - body.circleRadius! - 0.5
     const touchedOther = animals.some(
       (other) =>
@@ -178,15 +185,31 @@ function updateAnimalSounds(now: number) {
           other.body.position.y - body.position.y,
         ) <= other.radius + body.circleRadius! + ECOSYSTEM.COLLISION_TOLERANCE,
     )
-    if (!touchedFloor && !touchedOther) {
-      // 触れていなくなったら、次回また鳴らせるように記録を消す
-      rustlingLizards.delete(body)
-      continue
+    const isFalling = !touchedFloor && !touchedOther
+    
+    // 落下状態を記録
+    if (isFalling) {
+      if (!fallingLizards.has(body)) {
+        fallingLizards.set(body, now)
+      }
+    } else {
+      // 着地した。落下中だったかつ、まだ鳴らしていなければ鳴らす
+      if (fallingLizards.has(body) && !landedLizards.has(body)) {
+        landedLizards.add(body)
+        playLizardRustle(body.id)
+      }
+      // 着地したら落下記録を消す
+      fallingLizards.delete(body)
     }
-    const last = rustlingLizards.get(body)
-    if (last !== undefined && now - last < LIZARD_RUSTLE.MIN_INTERVAL_MS) continue
-    rustlingLizards.set(body, now)
-    playLizardRustle(body.id)
+  }
+  
+  // 盤面から消えたトカゲの記録を片付ける
+  for (const body of Array.from(fallingLizards.keys())) {
+    const stillAlive = animals.some((a) => a.body === body)
+    if (!stillAlive) {
+      fallingLizards.delete(body)
+      landedLizards.delete(body)
+    }
   }
 }
 
@@ -252,6 +275,10 @@ function drop() {
   if (nextSpecies.value.name === 'タカ') {
     playHawkCry()
   }
+  // 効果音：落とした動物がトカゲなら落下記録を開始（2026-12-19 追加）
+  if (nextSpecies.value.name === 'トカゲ') {
+    fallingLizards.set(a.body, now)
+  }
   
   // 終了判定の更新（落とした時刻を記録）
   gameOverState.value = afterDropGameOver(gameOverState.value, now)
@@ -275,6 +302,8 @@ function restart() {
   buzzingFlies.clear()
   hissingSnakes.clear()
   rustlingLizards.clear()
+  fallingLizards.clear()
+  landedLizards.clear()
   
   if (engine) {
     Matter.Composite.clear(engine.world, false)
@@ -324,6 +353,8 @@ function toggleSound() {
     buzzingFlies.clear()
     hissingSnakes.clear()
     rustlingLizards.clear()
+    fallingLizards.clear()
+    landedLizards.clear()
   }
 }
 
@@ -392,9 +423,11 @@ function loop(time: number) {
       buzzingFlies.clear()
       stopFlyBuzz()
     }
-    if (hissingSnakes.size > 0 || rustlingLizards.size > 0) {
+    if (hissingSnakes.size > 0 || rustlingLizards.size > 0 || fallingLizards.size > 0) {
       hissingSnakes.clear()
       rustlingLizards.clear()
+      fallingLizards.clear()
+      landedLizards.clear()
       stopAnimalSounds()
     }
     lastTime = time
@@ -639,10 +672,15 @@ function loop(time: number) {
       gameOverButtonsReady.value = false
     }
     isGameOver.value = true
-    // ゲームが止まったので羽音を止める（2026-12-16 追加）
+    // ゲームが止まったので羽音と動物の音を止める（2026-12-16 追加）
     if (buzzingFlies.size > 0) {
       buzzingFlies.clear()
       stopFlyBuzz()
+    }
+    if (fallingLizards.size > 0 || landedLizards.size > 0) {
+      fallingLizards.clear()
+      landedLizards.clear()
+      stopAnimalSounds()
     }
     // 効果音：終了
     playGameOver()
