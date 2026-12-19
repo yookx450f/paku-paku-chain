@@ -3,7 +3,7 @@
  * 音声ファイルは使わず、その場で音を合成する。
  */
 
-import { FLY_BUZZ } from './constants'
+import { FLY_BUZZ, HAWK_CRY, SNAKE_HISS, LIZARD_RUSTLE, MANTIS_FLAP } from './constants'
 
 /** AudioContext のシングルトン（初回操作後に生成） */
 let audioContext: AudioContext | null = null
@@ -325,11 +325,296 @@ export function isFlyBuzzPlaying(): boolean {
 }
 
 /**
+ * ============================================================
+ * 動物ごとの音（2026-12-19 追加）
+ * ハエの羽音が好評だったため、タカ・ヘビ・トカゲ・カマキリにも音を付けた。
+ * 音量は小さめ。同じ音が短時間に重ならないよう、種類ごとに間隔を管理する。
+ * ============================================================
+ */
+
+/** 鳴っている動物の音のノード（種類ごとに1つまで。重ねない） */
+interface AnimalSoundNodes {
+  sources: (OscillatorNode | AudioBufferSourceNode)[]
+  gains: GainNode[]
+  /** 鳴らし始めた時刻（ms） */
+  startedAt: number
+}
+
+/** 種類ごとの鳴っている音 */
+const animalSounds = new Map<string, AnimalSoundNodes>()
+
+/** 種類ごとの最後に鳴らした時刻（ms）。間隔の管理 */
+const lastAnimalSoundTime = new Map<string, number>()
+
+/** 匹ごとの最後に鳴らした時刻（ms）。ヘビは1匹ごとに間隔を空ける */
+const lastSoundTimeByAnimal = new Map<number, number>()
+
+/** 鳴らし終わりの片付けタイマー */
+const animalSoundTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+/**
+ * 白雑音のバッファを作る（ノイズ系の音に使う）。
+ */
+function createNoiseBuffer(ctx: AudioContext, durationSec: number): AudioBuffer {
+  const length = Math.max(1, Math.floor(ctx.sampleRate * durationSec))
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < length; i++) {
+    data[i] = Math.random() * 2 - 1
+  }
+  return buffer
+}
+
+/**
+ * 帯域通過フィルタ付きのノイズを鳴らす（「シャー」「カサカサ」「バサッ」に使う）。
+ */
+function createNoiseSource(
+  ctx: AudioContext,
+  durationSec: number,
+  frequencyHz: number,
+): AudioBufferSourceNode {
+  const src = ctx.createBufferSource()
+  src.buffer = createNoiseBuffer(ctx, durationSec)
+  const filter = ctx.createBiquadFilter()
+  filter.type = 'bandpass'
+  filter.frequency.value = frequencyHz
+  filter.Q.value = 1.2
+  src.connect(filter)
+  return src
+}
+
+/**
+ * 音が鳴れるか（種類ごとの間隔管理つき）。
+ * - 音がオフのときは鳴らさない
+ * - 同じ種類の音が MIN_INTERVAL_MS 以内なら鳴らさない
+ * - animalId を渡した場合は、その匹でも MIN_INTERVAL_MS 以内なら鳴らさない
+ */
+function canPlayAnimalSound(
+  kind: string,
+  minIntervalMs: number,
+  animalId?: number,
+): boolean {
+  if (!soundEnabled) return false
+  const now = performance.now()
+  const last = lastAnimalSoundTime.get(kind)
+  if (last !== undefined && now - last < minIntervalMs) return false
+  if (animalId !== undefined) {
+    const lastByAnimal = lastSoundTimeByAnimal.get(animalId)
+    if (lastByAnimal !== undefined && now - lastByAnimal < minIntervalMs) return false
+  }
+  lastAnimalSoundTime.set(kind, now)
+  if (animalId !== undefined) lastSoundTimeByAnimal.set(animalId, now)
+  return true
+}
+
+/**
+ * 鳴っている動物の音を止めて、ノードを片付ける。
+ */
+function cleanupAnimalSound(kind: string): void {
+  const nodes = animalSounds.get(kind)
+  if (!nodes) return
+  animalSounds.delete(kind)
+  const timer = animalSoundTimers.get(kind)
+  if (timer !== undefined) {
+    clearTimeout(timer)
+    animalSoundTimers.delete(kind)
+  }
+  const ctx = audioContext
+  if (!ctx) return
+  const now = ctx.currentTime
+  const fadeSec = 0.05
+  for (const gain of nodes.gains) {
+    try {
+      gain.gain.cancelScheduledValues(now)
+      gain.gain.setValueAtTime(gain.gain.value, now)
+      gain.gain.linearRampToValueAtTime(0, now + fadeSec)
+    } catch {
+      // すでに止まっている場合は無視
+    }
+  }
+  for (const src of nodes.sources) {
+    try {
+      src.stop(now + fadeSec)
+    } catch {
+      // すでに止まっている場合は無視
+    }
+  }
+  // フェードアウト後に切断して片付ける
+  setTimeout(() => {
+    for (const gain of nodes.gains) {
+      try {
+        gain.disconnect()
+      } catch {
+        // すでに切断されている場合は無視
+      }
+    }
+  }, (fadeSec + 0.05) * 1000)
+}
+
+/**
+ * 鳴っている動物の音をすべて止める（リスタート・ゲームオーバー・音オフ・
+ * ランキング表示のときなど、ゲームが止まる経路から呼ぶ）。
+ */
+export function stopAnimalSounds(): void {
+  for (const kind of Array.from(animalSounds.keys())) {
+    cleanupAnimalSound(kind)
+  }
+  lastSoundTimeByAnimal.clear()
+}
+
+/**
+ * タカの鳴き声「ピーー」（落としたとき）。
+ * 高い音から少し下がり、短く揺らして鳥らしくする。
+ */
+export function playHawkCry(): void {
+  if (!canPlayAnimalSound('hawk', HAWK_CRY.MIN_INTERVAL_MS)) return
+  const ctx = getAudioContext()
+  const gain = ctx.createGain()
+  const osc = ctx.createOscillator()
+  osc.type = 'triangle'
+  const dur = HAWK_CRY.DURATION_SEC
+  // 高い音から少し下がる
+  osc.frequency.setValueAtTime(HAWK_CRY.START_HZ, ctx.currentTime)
+  osc.frequency.linearRampToValueAtTime(HAWK_CRY.END_HZ, ctx.currentTime + dur)
+  // 短く揺らして鳥らしくする
+  const lfo = ctx.createOscillator()
+  const lfoGain = ctx.createGain()
+  lfo.type = 'sine'
+  lfo.frequency.value = HAWK_CRY.WOBBLE_RATE_HZ
+  lfoGain.gain.value = HAWK_CRY.WOBBLE_HZ
+  lfo.connect(lfoGain)
+  lfoGain.connect(osc.frequency)
+  // 音量は小さめ。終盤でフェードアウト
+  gain.gain.setValueAtTime(HAWK_CRY.VOLUME, ctx.currentTime)
+  gain.gain.setValueAtTime(HAWK_CRY.VOLUME, ctx.currentTime + dur * 0.6)
+  gain.gain.linearRampToValueAtTime(0, ctx.currentTime + dur)
+  osc.connect(gain)
+  gain.connect(ctx.destination)
+  osc.start()
+  lfo.start()
+  osc.stop(ctx.currentTime + dur)
+  lfo.stop(ctx.currentTime + dur)
+  animalSounds.set('hawk', { sources: [osc, lfo], gains: [gain], startedAt: performance.now() })
+  // 保険：鳴り続けないよう自動的に片付ける
+  animalSoundTimers.set(
+    'hawk',
+    setTimeout(() => cleanupAnimalSound('hawk'), (dur + 0.2) * 1000),
+  )
+}
+
+/**
+ * ヘビの「シャー」（トカゲへ口を向け始めたとき）。
+ * 高い音域のノイズを鳴らす。同じヘビでは SNAKE_HISS.MIN_INTERVAL_MS 以上空ける。
+ * @param animalId ヘビの個体ID（1匹ごとに間隔を空けるため）
+ */
+export function playSnakeHiss(animalId: number): void {
+  if (!canPlayAnimalSound('snake', SNAKE_HISS.MIN_INTERVAL_MS, animalId)) return
+  const ctx = getAudioContext()
+  const gain = ctx.createGain()
+  const src = createNoiseSource(ctx, SNAKE_HISS.DURATION_SEC, SNAKE_HISS.FREQUENCY_HZ)
+  const dur = SNAKE_HISS.DURATION_SEC
+  gain.gain.setValueAtTime(SNAKE_HISS.VOLUME, ctx.currentTime)
+  gain.gain.setValueAtTime(SNAKE_HISS.VOLUME, ctx.currentTime + dur * 0.5)
+  gain.gain.linearRampToValueAtTime(0, ctx.currentTime + dur)
+  src.connect(gain)
+  gain.connect(ctx.destination)
+  src.start()
+  src.stop(ctx.currentTime + dur)
+  animalSounds.set('snake', { sources: [src], gains: [gain], startedAt: performance.now() })
+  animalSoundTimers.set(
+    'snake',
+    setTimeout(() => cleanupAnimalSound('snake'), (dur + 0.2) * 1000),
+  )
+}
+
+/**
+ * トカゲの「カサカサ」（床や他の動物に当たって着地したとき）。
+ * 短いノイズを2〜3回続ける。積み上がったトカゲが触れ続けるだけで
+ * 鳴らないよう、LIZARD_RUSTLE.MIN_INTERVAL_MS 以上空ける。
+ * @param animalId トカゲの個体ID
+ */
+export function playLizardRustle(animalId: number): void {
+  if (!canPlayAnimalSound('lizard', LIZARD_RUSTLE.MIN_INTERVAL_MS, animalId)) return
+  const ctx = getAudioContext()
+  const master = ctx.createGain()
+  master.gain.value = LIZARD_RUSTLE.VOLUME
+  master.connect(ctx.destination)
+  const sources: AudioBufferSourceNode[] = []
+  const gains: GainNode[] = [master]
+  const burst = LIZARD_RUSTLE.BURST_SEC
+  const count = LIZARD_RUSTLE.BURST_COUNT
+  for (let i = 0; i < count; i++) {
+    const startAt = ctx.currentTime + i * burst * 1.6
+    const src = createNoiseSource(ctx, burst, LIZARD_RUSTLE.FREQUENCY_HZ)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0, startAt)
+    g.gain.setValueAtTime(1, startAt)
+    g.gain.setValueAtTime(1, startAt + burst * 0.6)
+    g.gain.linearRampToValueAtTime(0, startAt + burst)
+    src.connect(g)
+    g.connect(master)
+    src.start(startAt)
+    src.stop(startAt + burst)
+    sources.push(src)
+    gains.push(g)
+  }
+  animalSounds.set('lizard', { sources, gains, startedAt: performance.now() })
+  animalSoundTimers.set(
+    'lizard',
+    setTimeout(
+      () => cleanupAnimalSound('lizard'),
+      (LIZARD_RUSTLE.DURATION_SEC + 0.3) * 1000,
+    ),
+  )
+}
+
+/**
+ * カマキリの羽の音「バサッ」（ハエを食べたとき）。
+ * ノイズの音量を細かく揺らして、羽ばたきらしくする。
+ * 食べる音と重ならないよう音量を小さめにしている。
+ */
+export function playMantisFlap(): void {
+  if (!canPlayAnimalSound('mantis', MANTIS_FLAP.MIN_INTERVAL_MS)) return
+  const ctx = getAudioContext()
+  const gain = ctx.createGain()
+  const src = createNoiseSource(ctx, MANTIS_FLAP.DURATION_SEC, MANTIS_FLAP.FREQUENCY_HZ)
+  const dur = MANTIS_FLAP.DURATION_SEC
+  // 音量を細かく揺らして羽ばたきらしくする
+  gain.gain.value = MANTIS_FLAP.VOLUME
+  const volLfo = ctx.createOscillator()
+  const volLfoGain = ctx.createGain()
+  volLfo.type = 'sine'
+  volLfo.frequency.value = MANTIS_FLAP.WOBBLE_RATE_HZ
+  volLfoGain.gain.value = MANTIS_FLAP.VOLUME_WOBBLE
+  volLfo.connect(volLfoGain)
+  volLfoGain.connect(gain.gain)
+  gain.gain.setValueAtTime(MANTIS_FLAP.VOLUME, ctx.currentTime + dur * 0.6)
+  gain.gain.linearRampToValueAtTime(0, ctx.currentTime + dur)
+  src.connect(gain)
+  gain.connect(ctx.destination)
+  src.start()
+  src.stop(ctx.currentTime + dur)
+  animalSounds.set('mantis', { sources: [src, volLfo], gains: [gain], startedAt: performance.now() })
+  animalSoundTimers.set(
+    'mantis',
+    setTimeout(() => cleanupAnimalSound('mantis'), (dur + 0.2) * 1000),
+  )
+}
+
+/**
+ * 動物の音が鳴っているか（テスト・確認用）。
+ */
+export function isAnimalSoundPlaying(kind: string): boolean {
+  return animalSounds.has(kind)
+}
+
+/**
  * AudioContext を解放する（コンポーネント破棄時など）。
  */
 export function disposeAudio(): void {
-  // 鳴っている羽音を止める
+  // 鳴っている羽音と動物の音を止める
   stopFlyBuzz()
+  stopAnimalSounds()
   if (audioContext) {
     audioContext.close()
     audioContext = null

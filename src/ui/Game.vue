@@ -8,6 +8,7 @@ import {
   PHYSICS,
   GOLDEN,
   FLY_BUZZ,
+  LIZARD_RUSTLE,
   ECOSYSTEM,
   type SpeciesDef,
 } from '../game/constants'
@@ -45,6 +46,11 @@ import {
   stopGameOverSound,
   startFlyBuzz,
   stopFlyBuzz,
+  playHawkCry,
+  playSnakeHiss,
+  playLizardRustle,
+  playMantisFlap,
+  stopAnimalSounds,
   isSoundEnabled,
   setSoundEnabled,
   loadSoundSetting,
@@ -122,6 +128,15 @@ const mouthFacings = new Map<Matter.Body, { angle: number }>()
 /** 羽音を鳴らしている落としたハエ（Body → 鳴らし始めた時刻ms）。2026-12-16 追加 */
 const buzzingFlies = new Map<Matter.Body, number>()
 
+/**
+ * ヘビが口を向け始めたことを記録する（Body → 鳴らし始めた時刻ms）。
+ * 同じヘビが何度も鳴らないよう、間隔は sound 側でも管理する。2026-12-19 追加
+ */
+const hissingSnakes = new Map<Matter.Body, number>()
+
+/** トカゲが着地したことを記録する（Body → 最後に鳴らした時刻ms）。2026-12-19 追加 */
+const rustlingLizards = new Map<Matter.Body, number>()
+
 /** 星エフェクト（巣立ち・食べられた表現）。物理の対象から外したあと表示し続ける。 */
 const starEffects: StarEffect[] = []
 
@@ -133,6 +148,46 @@ const EATEN_STAR_DURATION_MS = 500
 const isDev = import.meta.env.DEV
 function devLog(...args: unknown[]) {
   if (isDev) console.log(...args)
+}
+
+/**
+ * ヘビの「シャー」とトカゲの「カサカサ」の鳴動条件を評価する（2026-12-19 追加）。
+ * - ヘビ：消えた／口を向けなくなったとき、記録を消す（次回また鳴らせる）
+ * - トカゲ：床や他の動物に当たって着地したとき「カサカサ」。
+ *   積み上がったトカゲが触れ続けるだけで鳴らないよう、
+ *   1匹ごとに LIZARD_RUSTLE.MIN_INTERVAL_MS 以上空ける（sound 側でも間隔管理）。
+ *
+ * @param now 現在の時刻（performance.now() ベース）
+ */
+function updateAnimalSounds(now: number) {
+  // ヘビ：盤面から消えた／もう獲物 targeting していない記録を片付ける
+  for (const body of Array.from(hissingSnakes.keys())) {
+    const stillAlive = animals.some((a) => a.body === body)
+    if (!stillAlive) hissingSnakes.delete(body)
+  }
+  // トカゲ：着地（床や他の動物に当たった）を判定して鳴らす
+  for (const a of animals) {
+    if (a.state.species.name !== 'トカゲ') continue
+    const body = a.body
+    const touchedFloor = body.position.y >= BOX_HEIGHT - body.circleRadius! - 0.5
+    const touchedOther = animals.some(
+      (other) =>
+        other.body !== body &&
+        Math.hypot(
+          other.body.position.x - body.position.x,
+          other.body.position.y - body.position.y,
+        ) <= other.radius + body.circleRadius! + ECOSYSTEM.COLLISION_TOLERANCE,
+    )
+    if (!touchedFloor && !touchedOther) {
+      // 触れていなくなったら、次回また鳴らせるように記録を消す
+      rustlingLizards.delete(body)
+      continue
+    }
+    const last = rustlingLizards.get(body)
+    if (last !== undefined && now - last < LIZARD_RUSTLE.MIN_INTERVAL_MS) continue
+    rustlingLizards.set(body, now)
+    playLizardRustle(body.id)
+  }
 }
 
 /**
@@ -193,6 +248,10 @@ function drop() {
     buzzingFlies.set(a.body, now)
     startFlyBuzz()
   }
+  // 効果音：落とした動物がタカなら「ピーー」と鳴く（2026-12-19 追加）
+  if (nextSpecies.value.name === 'タカ') {
+    playHawkCry()
+  }
   
   // 終了判定の更新（落とした時刻を記録）
   gameOverState.value = afterDropGameOver(gameOverState.value, now)
@@ -209,10 +268,13 @@ function drop() {
 }
 
 function restart() {
-  // ゲームオーバー音と羽音を止める
+  // ゲームオーバー音、羽音、動物の音を止める
   stopGameOverSound()
   stopFlyBuzz()
+  stopAnimalSounds()
   buzzingFlies.clear()
+  hissingSnakes.clear()
+  rustlingLizards.clear()
   
   if (engine) {
     Matter.Composite.clear(engine.world, false)
@@ -255,10 +317,13 @@ function restart() {
 function toggleSound() {
   soundEnabled.value = !soundEnabled.value
   setSoundEnabled(soundEnabled.value)
-  // 音をオフにしたとき、鳴っている羽音を止める（2026-12-16 追加）
+  // 音をオフにしたとき、鳴っている羽音と動物の音を止める（2026-12-19 追加）
   if (!soundEnabled.value) {
     stopFlyBuzz()
+    stopAnimalSounds()
     buzzingFlies.clear()
+    hissingSnakes.clear()
+    rustlingLizards.clear()
   }
 }
 
@@ -322,10 +387,15 @@ function loop(time: number) {
 
   // ランキング一覧を開いている間、ゲームや難易度の時間は進めない
   if (showRanking.value || showRankingSubmit.value) {
-    // ゲームが止まったので羽音を止める（2026-12-16 追加）
+    // ゲームが止まったので羽音と動物の音を止める（2026-12-19 追加）
     if (buzzingFlies.size > 0) {
       buzzingFlies.clear()
       stopFlyBuzz()
+    }
+    if (hissingSnakes.size > 0 || rustlingLizards.size > 0) {
+      hissingSnakes.clear()
+      rustlingLizards.clear()
+      stopAnimalSounds()
     }
     lastTime = time
     return
@@ -386,6 +456,9 @@ function loop(time: number) {
     }
   }
 
+  // ヘビの「シャー」とトカゲの「カサカサ」の鳴動条件を評価する（2026-12-19 追加）
+  updateAnimalSounds(now)
+
   // 消化状態を更新
   for (const a of animals) {
     a.state = updateDigestion(a.state, now)
@@ -436,6 +509,12 @@ function loop(time: number) {
 
     // 狙っている表示のため、狙っている獲物を記録する
     indicators.push({ prey, predator })
+
+    // ヘビがトカゲへ口を向け始めたなら「シャー」と鳴らす（2026-12-19 追加）
+    if (predator.state.species.name === 'ヘビ' && !hissingSnakes.has(predator.body)) {
+      hissingSnakes.set(predator.body, now)
+      playSnakeHiss(predator.body.id)
+    }
 
     // 口が相手の方向を向いたか
     if (!isFacingPrey(predator.state.mouthAngle, preyAngle!)) continue
@@ -508,6 +587,10 @@ function loop(time: number) {
       predator.state = result.newState
       // 効果音：食べる
       playEat(predator.state.species.tier)
+      // 効果音：カマキリがハエを食べたら「バサッ」と羽の音（2026-12-19 追加）
+      if (predator.state.species.name === 'カマキリ' && prey.state.species.name === 'ハエ') {
+        playMantisFlap()
+      }
       // 育ち段階が変わったら、物理ボディと描画の半径を更新
       if (predator.state.growthStage !== oldGrowthStage) {
         const newRadius = calculateRadius(predator.state.species, predator.state.growthStage)
