@@ -275,9 +275,18 @@ function drop() {
   if (nextSpecies.value.name === 'タカ') {
     playHawkCry()
   }
-  // 効果音：落とした動物がトカゲなら落下記録を開始（2026-12-19 追加）
+  // 効果音：落とした動物がヘビなら小さく「シャー」（2026-12-19 追加）
+  if (nextSpecies.value.name === 'ヘビ') {
+    playSnakeHiss(a.body.id, true)
+  }
+  // 効果音：落とした動物がトカゲなら小さく「カサカサ」と落下記録を開始（2026-12-19 追加）
   if (nextSpecies.value.name === 'トカゲ') {
+    playLizardRustle(a.body.id, true)
     fallingLizards.set(a.body, now)
+  }
+  // 効果音：落とした動物がカマキリなら小さく「バサッ」（2026-12-19 追加）
+  if (nextSpecies.value.name === 'カマキリ') {
+    playMantisFlap(true)
   }
   
   // 終了判定の更新（落とした時刻を記録）

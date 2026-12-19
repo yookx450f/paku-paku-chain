@@ -169,7 +169,7 @@ export const HAWK_CRY = {
   MIN_INTERVAL_MS: 600,
 } as const
 
-/** ヘビの「シャー」（2026-12-19 追加）。トカゲへ口を向け始めたときに鳴らす */
+/** ヘビの「シャー」（2026-12-19 追加）。トカゲへ口を向け始めたとき、落とした瞬間に鳴らす */
 export const SNAKE_HISS = {
   /** 中心の音程（Hz）。高い音域のノイズ */
   FREQUENCY_HZ: 4200,
@@ -179,9 +179,11 @@ export const SNAKE_HISS = {
   DURATION_SEC: 0.3,
   /** 同じヘビではこの間隔（ms）以上空ける */
   MIN_INTERVAL_MS: 2000,
+  /** 落としたときの音量倍率（通常より少し小さく） */
+  DROP_VOLUME_SCALE: 0.7,
 } as const
 
-/** トカゲの「カサカサ」（2026-12-19 追加）。床や他の動物に当たって着地したときに鳴らす */
+/** トカゲの「カサカサ」（2026-12-19 追加）。落とした瞬間と、床や他の動物に当たって着地したときに鳴らす */
 export const LIZARD_RUSTLE = {
   /** 中心の音程（Hz）。かさかさした雑音 */
   FREQUENCY_HZ: 2600,
@@ -195,9 +197,11 @@ export const LIZARD_RUSTLE = {
   BURST_SEC: 0.05,
   /** 積み上がったトカゲが触れ続けるだけで鳴らない間隔（ms） */
   MIN_INTERVAL_MS: 1500,
+  /** 落としたときの音量倍率（通常より少し小さく） */
+  DROP_VOLUME_SCALE: 0.7,
 } as const
 
-/** カマキリの羽の音（2026-12-19 追加）。ハエを食べたときに「バサッ」と鳴らす */
+/** カマキリの羽の音（2026-12-19 追加）。落とした瞬間と、ハエを食べたときに「バサッ」と鳴らす */
 export const MANTIS_FLAP = {
   /** 中心の音程（Hz）。羽ばたきの雑音 */
   FREQUENCY_HZ: 1800,
@@ -211,6 +215,8 @@ export const MANTIS_FLAP = {
   VOLUME_WOBBLE: 0.03,
   /** 同じ音が短時間に重ならない間隔（ms） */
   MIN_INTERVAL_MS: 400,
+  /** 落としたときの音量倍率（通常より少し小さく） */
+  DROP_VOLUME_SCALE: 0.7,
 } as const
 
 /** ハエの羽音（2026-12-16 追加）。落とした動物がハエのあいだだけ鳴らす */

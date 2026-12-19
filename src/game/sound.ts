@@ -503,18 +503,20 @@ export function playHawkCry(): void {
 }
 
 /**
- * ヘビの「シャー」（トカゲへ口を向け始めたとき）。
+ * ヘビの「シャー」（トカゲへ口を向け始めたとき、または落とした瞬間）。
  * 高い音域のノイズを鳴らす。同じヘビでは SNAKE_HISS.MIN_INTERVAL_MS 以上空ける。
  * @param animalId ヘビの個体ID（1匹ごとに間隔を空けるため）
+ * @param isDrop 落とした瞬間かどうか（true の場合は音量を少し下げる）
  */
-export function playSnakeHiss(animalId: number): void {
+export function playSnakeHiss(animalId: number, isDrop = false): void {
   if (!canPlayAnimalSound('snake', SNAKE_HISS.MIN_INTERVAL_MS, animalId)) return
   const ctx = getAudioContext()
   const gain = ctx.createGain()
   const src = createNoiseSource(ctx, SNAKE_HISS.DURATION_SEC, SNAKE_HISS.FREQUENCY_HZ)
   const dur = SNAKE_HISS.DURATION_SEC
-  gain.gain.setValueAtTime(SNAKE_HISS.VOLUME, ctx.currentTime)
-  gain.gain.setValueAtTime(SNAKE_HISS.VOLUME, ctx.currentTime + dur * 0.5)
+  const volume = isDrop ? SNAKE_HISS.VOLUME * SNAKE_HISS.DROP_VOLUME_SCALE : SNAKE_HISS.VOLUME
+  gain.gain.setValueAtTime(volume, ctx.currentTime)
+  gain.gain.setValueAtTime(volume, ctx.currentTime + dur * 0.5)
   gain.gain.linearRampToValueAtTime(0, ctx.currentTime + dur)
   src.connect(gain)
   gain.connect(ctx.destination)
@@ -528,16 +530,18 @@ export function playSnakeHiss(animalId: number): void {
 }
 
 /**
- * トカゲの「カサカサ」（床や他の動物に当たって着地したとき）。
+ * トカゲの「カサカサ」（落とした瞬間、または床や他の動物に当たって着地したとき）。
  * 短いノイズを2〜3回続ける。積み上がったトカゲが触れ続けるだけで
  * 鳴らないよう、LIZARD_RUSTLE.MIN_INTERVAL_MS 以上空ける。
  * @param animalId トカゲの個体ID
+ * @param isDrop 落とした瞬間かどうか（true の場合は音量を少し下げる）
  */
-export function playLizardRustle(animalId: number): void {
+export function playLizardRustle(animalId: number, isDrop = false): void {
   if (!canPlayAnimalSound('lizard', LIZARD_RUSTLE.MIN_INTERVAL_MS, animalId)) return
   const ctx = getAudioContext()
   const master = ctx.createGain()
-  master.gain.value = LIZARD_RUSTLE.VOLUME
+  const volume = isDrop ? LIZARD_RUSTLE.VOLUME * LIZARD_RUSTLE.DROP_VOLUME_SCALE : LIZARD_RUSTLE.VOLUME
+  master.gain.value = volume
   master.connect(ctx.destination)
   const sources: AudioBufferSourceNode[] = []
   const gains: GainNode[] = [master]
@@ -569,18 +573,20 @@ export function playLizardRustle(animalId: number): void {
 }
 
 /**
- * カマキリの羽の音「バサッ」（ハエを食べたとき）。
+ * カマキリの羽の音「バサッ」（落とした瞬間、またはハエを食べたとき）。
  * ノイズの音量を細かく揺らして、羽ばたきらしくする。
  * 食べる音と重ならないよう音量を小さめにしている。
+ * @param isDrop 落とした瞬間かどうか（true の場合は音量を少し下げる）
  */
-export function playMantisFlap(): void {
+export function playMantisFlap(isDrop = false): void {
   if (!canPlayAnimalSound('mantis', MANTIS_FLAP.MIN_INTERVAL_MS)) return
   const ctx = getAudioContext()
   const gain = ctx.createGain()
   const src = createNoiseSource(ctx, MANTIS_FLAP.DURATION_SEC, MANTIS_FLAP.FREQUENCY_HZ)
   const dur = MANTIS_FLAP.DURATION_SEC
   // 音量を細かく揺らして羽ばたきらしくする
-  gain.gain.value = MANTIS_FLAP.VOLUME
+  const volume = isDrop ? MANTIS_FLAP.VOLUME * MANTIS_FLAP.DROP_VOLUME_SCALE : MANTIS_FLAP.VOLUME
+  gain.gain.value = volume
   const volLfo = ctx.createOscillator()
   const volLfoGain = ctx.createGain()
   volLfo.type = 'sine'
@@ -588,7 +594,7 @@ export function playMantisFlap(): void {
   volLfoGain.gain.value = MANTIS_FLAP.VOLUME_WOBBLE
   volLfo.connect(volLfoGain)
   volLfoGain.connect(gain.gain)
-  gain.gain.setValueAtTime(MANTIS_FLAP.VOLUME, ctx.currentTime + dur * 0.6)
+  gain.gain.setValueAtTime(volume, ctx.currentTime + dur * 0.6)
   gain.gain.linearRampToValueAtTime(0, ctx.currentTime + dur)
   src.connect(gain)
   gain.connect(ctx.destination)
