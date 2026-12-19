@@ -22,6 +22,8 @@ export interface AnimalState {
   droppedAt: number
   /** 向き（2026-12-12 追加）。左向きなら絵を左右反転して表示する */
   facing: AnimalFacing
+  /** 個体ID（2026-12-19 追加）。連鎖判定で同じ個体かを識別するために使う */
+  id: string
 }
 
 /**
@@ -84,6 +86,7 @@ export function processEating(
       mouthAngle: state.mouthAngle,
       droppedAt: state.droppedAt,
       facing: state.facing,
+      id: state.id,
     },
     grew,
     turnedGolden: false,
@@ -226,6 +229,7 @@ export function createAnimalState(
     mouthAngle: initialMouthAngle,
     droppedAt,
     facing,
+    id: `${species.name}-${Math.random().toString(36).substring(2, 15)}`,
   }
 }
 

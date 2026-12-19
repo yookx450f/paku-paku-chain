@@ -88,34 +88,34 @@ describe('点数：金色の動物が食われたときの点数（通常×2）'
 describe('点数：連鎖（nextChain）', () => {
   it('初回は1連鎖', () => {
     const state = createScoreState()
-    expect(nextChain(state, 1000)).toBe(1)
+    expect(nextChain(state, 1000, 'predator1', 'prey1')).toBe(1)
   })
 
-  it('2.5秒以内に食べると連鎖数が増える', () => {
+  it('4秒以内に自然な連鎖があれば連鎖数が増える', () => {
     let state = createScoreState()
-    const r1 = recordEat(state, 1, 1, 1000)
+    const r1 = recordEat(state, 1, 1, 1000, 'predator1', 'prey1')
     state = r1.state
     expect(state.chain).toBe(1)
 
-    const r2 = recordEat(state, 1, 1, 2000) // 1秒後
+    const r2 = recordEat(state, 1, 1, 2000, 'predator1', 'prey1') // 1秒後、同じ個体
     expect(r2.state.chain).toBe(2)
   })
 
-  it('2.5秒を過ぎたら1から数え直す', () => {
+  it('4秒を過ぎたら1から数え直す', () => {
     let state = createScoreState()
-    const r1 = recordEat(state, 1, 1, 1000)
+    const r1 = recordEat(state, 1, 1, 1000, 'predator1', 'prey1')
     state = r1.state
 
-    const r2 = recordEat(state, 1, 1, 2000) // 1秒後、2連鎖
+    const r2 = recordEat(state, 1, 1, 2000, 'predator1', 'prey1') // 1秒後、2連鎖
     expect(r2.state.chain).toBe(2)
     state = r2.state
 
-    const r3 = recordEat(state, 1, 1, 5000) // 3秒後（2.5秒超過）→ 1連鎖に戻る
+    const r3 = recordEat(state, 1, 1, 6001, 'predator1', 'prey1') // 4秒後（4秒超過）→ 1連鎖に戻る
     expect(r3.state.chain).toBe(1)
   })
 
-  it('CHAIN.WINDOW_SEC は2.5秒', () => {
-    expect(CHAIN.WINDOW_SEC).toBe(2.5)
+  it('CHAIN.WINDOW_SEC は4秒', () => {
+    expect(CHAIN.WINDOW_SEC).toBe(4)
   })
 })
 
@@ -128,107 +128,101 @@ describe('点数：連鎖ボーナス（chainBonus）', () => {
     expect(chainBonus(2)).toBe(100)
   })
 
-  it('3連鎖 = +200点', () => {
-    expect(chainBonus(3)).toBe(200)
+  it('3連鎖 = +300点', () => {
+    expect(chainBonus(3)).toBe(300)
   })
 
-  it('4連鎖 = +300点', () => {
-    expect(chainBonus(4)).toBe(300)
+  it('4連鎖 = +600点', () => {
+    expect(chainBonus(4)).toBe(600)
   })
 
-  it('5連鎖以上 = +400点まで', () => {
-    expect(chainBonus(5)).toBe(400)
-    expect(chainBonus(10)).toBe(400)
+  it('5連鎖以上 = +600点まで', () => {
+    expect(chainBonus(5)).toBe(600)
+    expect(chainBonus(10)).toBe(600)
   })
 })
 
 describe('点数：recordEat（連鎖含む）', () => {
   it('1回だけ食べたら連鎖表示とボーナスなし', () => {
     let state = createScoreState()
-    const r1 = recordEat(state, 1, 1, 1000)
+    const r1 = recordEat(state, 1, 1, 1000, 'predator1', 'prey1')
     expect(r1.state.chain).toBe(1)
     expect(r1.bonus).toBe(0)
     expect(r1.points).toBe(10) // 基本点のみ
   })
 
-  it('2.5秒以内に2回食べたら2連鎖、+100点', () => {
+  it('4秒以内に自然な連鎖があれば2連鎖、+100点', () => {
     let state = createScoreState()
-    const r1 = recordEat(state, 1, 1, 1000)
+    const r1 = recordEat(state, 1, 1, 1000, 'predator1', 'prey1')
     state = r1.state
 
-    const r2 = recordEat(state, 1, 1, 2000) // 1秒後
+    const r2 = recordEat(state, 1, 1, 2000, 'predator1', 'prey1') // 1秒後、同じ個体
     expect(r2.state.chain).toBe(2)
     expect(r2.bonus).toBe(100)
     expect(r2.points).toBe(110) // 基本点10 + ボーナス100
   })
 
-  it('2.5秒を過ぎてから食べたら1から数え直す', () => {
+  it('4秒を過ぎてから食べたら1から数え直す', () => {
     let state = createScoreState()
-    const r1 = recordEat(state, 1, 1, 1000)
+    const r1 = recordEat(state, 1, 1, 1000, 'predator1', 'prey1')
     state = r1.state
 
-    const r2 = recordEat(state, 1, 1, 2000) // 1秒後、2連鎖
+    const r2 = recordEat(state, 1, 1, 2000, 'predator1', 'prey1') // 1秒後、2連鎖
     expect(r2.state.chain).toBe(2)
     state = r2.state
 
-    const r3 = recordEat(state, 1, 1, 5000) // 3秒後（2.5秒超過）→ 1連鎖
+    const r3 = recordEat(state, 1, 1, 6001, 'predator1', 'prey1') // 4秒後（4秒超過）→ 1連鎖
     expect(r3.state.chain).toBe(1)
     expect(r3.bonus).toBe(0)
     expect(r3.points).toBe(10)
   })
 
-  it('3連鎖、4連鎖、5連鎖以上のボーナスが決まりどおり', () => {
+  it('3連鎖、4連鎖のボーナスが決まりどおり', () => {
     let state = createScoreState()
     // 1連鎖目
-    const r1 = recordEat(state, 1, 1, 1000)
+    const r1 = recordEat(state, 1, 1, 1000, 'predator1', 'prey1')
     state = r1.state
 
     // 2連鎖目（+100）
-    const r2 = recordEat(state, 1, 1, 2000)
+    const r2 = recordEat(state, 1, 1, 2000, 'predator1', 'prey1')
     expect(r2.state.chain).toBe(2)
     expect(r2.bonus).toBe(100)
     state = r2.state
 
-    // 3連鎖目（+200）
-    const r3 = recordEat(state, 1, 1, 3000)
+    // 3連鎖目（+300）
+    const r3 = recordEat(state, 1, 1, 3000, 'predator1', 'prey1')
     expect(r3.state.chain).toBe(3)
-    expect(r3.bonus).toBe(200)
+    expect(r3.bonus).toBe(300)
     state = r3.state
 
-    // 4連鎖目（+300）
-    const r4 = recordEat(state, 1, 1, 4000)
+    // 4連鎖目（+600）
+    const r4 = recordEat(state, 1, 1, 4000, 'predator1', 'prey1')
     expect(r4.state.chain).toBe(4)
-    expect(r4.bonus).toBe(300)
+    expect(r4.bonus).toBe(600)
     state = r4.state
 
-    // 5連鎖目（+400）
-    const r5 = recordEat(state, 1, 1, 5000)
+    // 5連鎖目（+600、頭打ち）
+    const r5 = recordEat(state, 1, 1, 5000, 'predator1', 'prey1')
     expect(r5.state.chain).toBe(5)
-    expect(r5.bonus).toBe(400)
-    state = r5.state
-
-    // 6連鎖目（+400、頭打ち）
-    const r6 = recordEat(state, 1, 1, 6000)
-    expect(r6.state.chain).toBe(6)
-    expect(r6.bonus).toBe(400)
+    expect(r5.bonus).toBe(600)
   })
 
   it('合計点数が正しく加算される', () => {
     let state = createScoreState()
     // 1回目：10点（1連鎖、ボーナスなし）
-    const r1 = recordEat(state, 1, 1, 1000)
+    const r1 = recordEat(state, 1, 1, 1000, 'predator1', 'prey1')
     state = r1.state
     expect(state.score).toBe(10)
 
     // 2回目：110点（2連鎖、基本点10 + ボーナス100）
-    const r2 = recordEat(state, 1, 1, 2000)
+    const r2 = recordEat(state, 1, 1, 2000, 'predator1', 'prey1')
     state = r2.state
     expect(state.score).toBe(120)
 
-    // 3回目：210点（3連鎖、基本点10 + ボーナス200）
-    const r3 = recordEat(state, 1, 1, 3000)
+    // 3回目：310点（3連鎖、基本点10 + ボーナス300）
+    const r3 = recordEat(state, 1, 1, 3000, 'predator1', 'prey1')
     state = r3.state
-    expect(state.score).toBe(330)
+    expect(state.score).toBe(430)
   })
 })
 
@@ -236,9 +230,9 @@ describe('点数：recordGrow（育ちボーナス、連鎖ボーナスをかけ
   it('育ちボーナスは連鎖ボーナスをかけない', () => {
     let state = createScoreState()
     // 2連鎖の状態にする
-    const r1 = recordEat(state, 1, 1, 1000)
+    const r1 = recordEat(state, 1, 1, 1000, 'predator1', 'prey1')
     state = r1.state
-    const r2 = recordEat(state, 1, 1, 2000)
+    const r2 = recordEat(state, 1, 1, 2000, 'predator1', 'prey1')
     state = r2.state
     expect(state.chain).toBe(2)
 
@@ -253,9 +247,9 @@ describe('点数：recordGolden（金色ボーナス、連鎖ボーナスをか�
   it('金色ボーナスは連鎖ボーナスをかけない', () => {
     let state = createScoreState()
     // 2連鎖の状態にする
-    const r1 = recordEat(state, 1, 1, 1000)
+    const r1 = recordEat(state, 1, 1, 1000, 'predator1', 'prey1')
     state = r1.state
-    const r2 = recordEat(state, 1, 1, 2000)
+    const r2 = recordEat(state, 1, 1, 2000, 'predator1', 'prey1')
     state = r2.state
     expect(state.chain).toBe(2)
 

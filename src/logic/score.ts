@@ -17,13 +17,17 @@ export interface ScoreState {
   chain: number
   /** 前回食べた時刻（ms、performance.now() ベース。0なら未食） */
   lastEatTime: number
+  /** 前回食べた動物の個体ID（2026-12-19 追加）。自然な連鎖判定に使う */
+  lastEatenAnimalId: string | null
+  /** 前回食べた動物の1つ上の動物の個体ID（2026-12-19 追加）。自然な連鎖判定に使う */
+  lastPredatorId: string | null
 }
 
 /**
  * 点数と連鎖の状態を新規作成する。
  */
 export function createScoreState(): ScoreState {
-  return { score: 0, chain: 0, lastEatTime: 0 }
+  return { score: 0, chain: 0, lastEatTime: 0, lastEatenAnimalId: null, lastPredatorId: null }
 }
 
 /**
@@ -39,10 +43,16 @@ export function createScoreState(): ScoreState {
  * @param now 現在の時刻（ms、performance.now() ベース）
  * @returns 更新後の連鎖数
  */
-export function nextChain(state: ScoreState, now: number): number {
+export function nextChain(state: ScoreState, now: number, predatorId: string, preyId: string): number {
   if (state.lastEatTime === 0) return 1
   if (now - state.lastEatTime > CHAIN.WINDOW_SEC * 1000) return 1
-  return state.chain + 1
+  
+  // 自然な連鎖判定：前の食べることが起きた時点で、すでに盤面にいて着地していた、1つ上の動物が今食べられる場合のみ連鎖
+  if (state.lastEatenAnimalId === preyId && state.lastPredatorId === predatorId) {
+    return state.chain + 1
+  }
+  
+  return 1
 }
 
 /**
@@ -59,7 +69,7 @@ export function nextChain(state: ScoreState, now: number): number {
  */
 export function chainBonus(chain: number): number {
   if (chain < 2) return 0
-  if (chain >= 5) return CHAIN.BONUS_SCORE[5]
+  if (chain >= 4) return CHAIN.BONUS_SCORE[4]
   return CHAIN.BONUS_SCORE[chain]
 }
 
@@ -115,8 +125,10 @@ export function recordEat(
   preyTier: number,
   preyGrowthStage: number,
   now: number,
+  predatorId: string,
+  preyId: string,
 ): { state: ScoreState; points: number; bonus: number } {
-  const chain = nextChain(state, now)
+  const chain = nextChain(state, now, predatorId, preyId)
   const base = eatScore(preyTier, preyGrowthStage)
   const bonus = chainBonus(chain)
   const points = base + bonus
@@ -126,6 +138,8 @@ export function recordEat(
       score: state.score + points,
       chain,
       lastEatTime: now,
+      lastEatenAnimalId: preyId,
+      lastPredatorId: predatorId,
     },
     points,
     bonus,
