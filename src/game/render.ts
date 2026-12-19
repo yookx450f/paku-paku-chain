@@ -1,5 +1,5 @@
 import type Matter from 'matter-js'
-import { BOX_WIDTH, BOX_HEIGHT, LIMIT_LINE_FROM_BOTTOM_RATIO, BACKGROUND, GOLDEN, ART_DISPLAY_SCALE, FLY_FLAP_INTERVAL_MS, FLY_FLAP_OFFSET_RATIO } from './constants'
+import { BOX_WIDTH, BOX_HEIGHT, LIMIT_LINE_FROM_BOTTOM_RATIO, BACKGROUND, GOLDEN, ART_DISPLAY_SCALE, FLY_FLAP_INTERVAL_MS, FLY_FLAP_OFFSET_RATIO, CHAIN } from './constants'
 import type { AnimalBody } from './physics'
 import { getAnimalImage, hasImage } from './images'
 import { calculateDisplayRotation } from '../logic/ecosystem'
@@ -63,6 +63,7 @@ export function render(
   now: number = 0,
   elapsedMs: number = 0,
   guideFacing: { isLeft: boolean } = { isLeft: false },
+  chainDisplay: ChainDisplay | null = null,
 ) {
   const w = ctx.canvas.width
   const h = ctx.canvas.height
@@ -251,6 +252,11 @@ export function render(
     drawStarEffect(ctx, fx, now)
   }
 
+  // 連鎖表示（2026-12-19 追加）：2連鎖以上で「○連鎖！」とボーナス点を大きく表示
+  if (chainDisplay) {
+    drawChainDisplay(ctx, chainDisplay, now)
+  }
+
   // 落下位置のガイド線（控えめ：薄い色、細い線、広めの破線間隔）
   if (guideX !== null) {
     ctx.strokeStyle = 'rgba(120,140,160,0.35)'
@@ -418,6 +424,73 @@ function drawStarEffect(ctx: CanvasRenderingContext2D, fx: StarEffect, now: numb
     ctx.textBaseline = 'middle'
     ctx.fillText(fx.scoreLabel, x, y - outerR - 3)
   }
+
+  ctx.restore()
+}
+
+/**
+ * 連鎖表示の状態（2026-12-19 追加）。
+ * 2連鎖以上で「○連鎖！」とボーナス点を大きく表示する。
+ */
+export interface ChainDisplay {
+  /** 連鎖数（2以上） */
+  chain: number
+  /** ボーナス点（+100 などの表示に使う） */
+  bonus: number
+  /** 表示位置（ゲーム内単位） */
+  x: number
+  y: number
+  /** 開始時刻（ms、performance.now() ベース） */
+  startTime: number
+}
+
+/**
+ * 連鎖表示を描く（2026-12-19 追加）。
+ *
+ * 2連鎖以上で「○連鎖！」とボーナス点を大きく表示する。
+ * 表示は CHAIN.DISPLAY_DURATION_MS（0.8秒程度）で消える。
+ * 盤面の外へはみ出さないよう、位置を調整する。
+ *
+ * @param ctx キャンバス
+ * @param display 連鎖表示の状態
+ * @param now 現在の時刻（ms、performance.now() ベース）
+ */
+function drawChainDisplay(ctx: CanvasRenderingContext2D, display: ChainDisplay, now: number) {
+  const elapsed = now - display.startTime
+  if (elapsed >= CHAIN.DISPLAY_DURATION_MS) return
+
+  // 進行度（0→1）に応じて透明度を下げ、最後は消える
+  const progress = Math.min(1, elapsed / CHAIN.DISPLAY_DURATION_MS)
+  const alpha = progress < 0.7 ? 1 : 1 - (progress - 0.7) / 0.3
+
+  // 位置：食べた場所の近く。盤面の外へはみ出さないようクランプ
+  const fontSize = 8
+  const text = `${display.chain}連鎖！`
+  const bonusText = `+${display.bonus}`
+
+  ctx.save()
+  ctx.globalAlpha = alpha
+  ctx.font = `bold ${fontSize}px sans-serif`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+
+  // メインテキスト（「○連鎖！」）
+  const textWidth = ctx.measureText(text).width
+  const x = Math.max(textWidth / 2 + 2, Math.min(display.x, BOX_WIDTH - textWidth / 2 - 2))
+  const y = Math.max(fontSize / 2 + 2, Math.min(display.y - 10, BOX_HEIGHT - fontSize / 2 - 2))
+  ctx.fillStyle = '#ffd166'
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)'
+  ctx.lineWidth = 0.8
+  ctx.strokeText(text, x, y)
+  ctx.fillText(text, x, y)
+
+  // ボーナス点（「+100」など）
+  ctx.font = `bold ${fontSize * 0.7}px sans-serif`
+  const bonusWidth = ctx.measureText(bonusText).width
+  const bonusX = Math.max(bonusWidth / 2 + 2, Math.min(display.x, BOX_WIDTH - bonusWidth / 2 - 2))
+  const bonusY = y + fontSize * 0.9
+  ctx.strokeText(bonusText, bonusX, bonusY)
+  ctx.fillText(bonusText, bonusX, bonusY)
 
   ctx.restore()
 }

@@ -9,6 +9,7 @@ import {
   GOLDEN,
   FLY_BUZZ,
   ECOSYSTEM,
+  CHAIN,
   type SpeciesDef,
 } from '../game/constants'
 import { pickNextSpecies, pickFacing } from '../logic/spawn'
@@ -49,6 +50,7 @@ import {
   playSnakeHiss,
   playLizardRustle,
   playMantisFlap,
+  playChain,
   stopAnimalSounds,
   isSoundEnabled,
   setSoundEnabled,
@@ -58,6 +60,7 @@ import {
 import { loadAllImages, getAnimalImage } from '../game/images'
 import Ranking from './Ranking.vue'
 import RankingSubmit from './RankingSubmit.vue'
+import type { ChainDisplay } from '../game/render'
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 
@@ -148,6 +151,9 @@ const starEffects: StarEffect[] = []
 /** 星エフェクトの時間（ms） */
 const FLEDGE_STAR_DURATION_MS = 1500
 const EATEN_STAR_DURATION_MS = 500
+
+/** 連鎖表示（2026-12-19 追加）。2連鎖以上で「○連鎖！」とボーナス点を大きく表示 */
+const chainDisplay = ref<ChainDisplay | null>(null)
 
 /** 開発時のみ出力するログ（本番では何もしない） */
 const isDev = import.meta.env.DEV
@@ -348,6 +354,8 @@ function restart() {
   // 「おしまい」画面の状態もリセット
   gameOverShownAt = 0
   gameOverButtonsReady.value = false
+  // 連鎖表示もリセット（2026-12-19 追加）
+  chainDisplay.value = null
   // AudioContext を解放（鳴っている音を止める）
   disposeAudio()
 }
@@ -646,13 +654,24 @@ function loop(time: number) {
           `[育った] ${predator.name} が段階${oldGrowthStage} → ${predator.state.growthStage} に育ちました（半径 ${predator.radius.toFixed(2)}、ボーナス${growResult.bonus}点）`,
         )
       }
-      // 食べた点数（コンボ含む）。金色の動物が食われた場合は2倍
+      // 食べた点数（連鎖含む）。金色の動物が食われた場合は2倍
       const eatResult = prey.state.isGolden
-        ? { state: scoreState.value, points: goldenEatenScore(prey.state.species.tier, prey.state.growthStage) }
+        ? { state: scoreState.value, points: goldenEatenScore(prey.state.species.tier, prey.state.growthStage), bonus: 0 }
         : recordEat(scoreState.value, prey.state.species.tier, prey.state.growthStage, now)
       scoreState.value = eatResult.state
+      // 連鎖表示と音（2026-12-19 追加）：2連鎖以上で「○連鎖！」とボーナス点を表示、連鎖音が鳴る
+      if (eatResult.bonus > 0) {
+        chainDisplay.value = {
+          chain: scoreState.value.chain,
+          bonus: eatResult.bonus,
+          x: prey.body.position.x,
+          y: prey.body.position.y,
+          startTime: now,
+        }
+        playChain(scoreState.value.chain)
+      }
       devLog(
-        `[食べた] ${predator.name} が ${prey.name} を食べました（段階${predator.state.growthStage}、消化 ${((result.newState.digestionEndTime - now) / 1000).toFixed(1)}秒、${eatResult.points}点）`,
+        `[食べた] ${predator.name} が ${prey.name} を食べました（段階${predator.state.growthStage}、消化 ${((result.newState.digestionEndTime - now) / 1000).toFixed(1)}秒、${eatResult.points}点、連鎖${scoreState.value.chain}）`,
       )
     }
   }
@@ -706,6 +725,11 @@ function loop(time: number) {
     }
   }
 
+  // 連鎖表示の更新（2026-12-19 追加）：0.8秒たったら消す
+  if (chainDisplay.value && now - chainDisplay.value.startTime >= CHAIN.DISPLAY_DURATION_MS) {
+    chainDisplay.value = null
+  }
+
   const canvas = canvasRef.value
   const ctx = canvas?.getContext('2d')
   if (ctx && canvas) {
@@ -726,6 +750,7 @@ function loop(time: number) {
       now,
       elapsedMs,
       nextFacing.value,
+      chainDisplay.value,
     )
   }
 }
@@ -783,8 +808,8 @@ onBeforeUnmount(() => {
           <span class="golden-value">{{ goldenCount }}匹</span>
         </div>
         <div class="combo">
-          <span class="combo-label">コンボ</span>
-          <span class="combo-value">{{ scoreState.combo }}</span>
+          <span class="combo-label">連鎖</span>
+          <span class="combo-value">{{ scoreState.chain }}</span>
         </div>
       </div>
       <div class="hud-row hud-row-2">

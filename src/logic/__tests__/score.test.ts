@@ -5,12 +5,13 @@ import {
   recordGrow,
   recordGolden,
   goldenEatenScore,
-  comboMultiplier,
+  nextChain,
+  chainBonus,
   eatScore,
   growBonus,
   goldenBonus,
 } from '../score'
-import { GOLDEN } from '../../game/constants'
+import { GOLDEN, CHAIN } from '../../game/constants'
 
 describe('点数：食べた点数（種類×育ち段階）', () => {
   it('ハエ（10点）×育ち段階1 = 10点', () => {
@@ -84,107 +85,181 @@ describe('点数：金色の動物が食われたときの点数（通常×2）'
   })
 })
 
-describe('点数：コンボ倍率', () => {
-  it('1コンボ = 1倍', () => {
-    expect(comboMultiplier(1)).toBe(1)
+describe('点数：連鎖（nextChain）', () => {
+  it('初回は1連鎖', () => {
+    const state = createScoreState()
+    expect(nextChain(state, 1000)).toBe(1)
   })
 
-  it('2コンボ = 2倍', () => {
-    expect(comboMultiplier(2)).toBe(2)
+  it('2.5秒以内に食べると連鎖数が増える', () => {
+    let state = createScoreState()
+    const r1 = recordEat(state, 1, 1, 1000)
+    state = r1.state
+    expect(state.chain).toBe(1)
+
+    const r2 = recordEat(state, 1, 1, 2000) // 1秒後
+    expect(r2.state.chain).toBe(2)
   })
 
-  it('3コンボ以上 = 2倍で頭打ち', () => {
-    expect(comboMultiplier(3)).toBe(2)
-    expect(comboMultiplier(10)).toBe(2)
+  it('2.5秒を過ぎたら1から数え直す', () => {
+    let state = createScoreState()
+    const r1 = recordEat(state, 1, 1, 1000)
+    state = r1.state
+
+    const r2 = recordEat(state, 1, 1, 2000) // 1秒後、2連鎖
+    expect(r2.state.chain).toBe(2)
+    state = r2.state
+
+    const r3 = recordEat(state, 1, 1, 5000) // 3秒後（2.5秒超過）→ 1連鎖に戻る
+    expect(r3.state.chain).toBe(1)
+  })
+
+  it('CHAIN.WINDOW_SEC は2.5秒', () => {
+    expect(CHAIN.WINDOW_SEC).toBe(2.5)
   })
 })
 
-describe('点数：recordEat（コンボ含む）', () => {
-  it('3秒以内に食べるとコンボ数が増え、倍率がかかる', () => {
-    let state = createScoreState()
-    // 1回目：1000ms、ハエ段階1 → 10点 × 1倍 = 10点
-    const r1 = recordEat(state, 1, 1, 1000)
-    expect(r1.points).toBe(10)
-    expect(r1.state.combo).toBe(1)
-    state = r1.state
-
-    // 2回目：2000ms後（1秒後）、ハエ段階1 → 10点 × 2倍 = 20点
-    const r2 = recordEat(state, 1, 1, 2000)
-    expect(r2.points).toBe(20)
-    expect(r2.state.combo).toBe(2)
-    state = r2.state
-
-    // 3回目：3000ms後（2秒後）、ハエ段階1 → 10点 × 2倍（頭打ち）= 20点
-    const r3 = recordEat(state, 1, 1, 3000)
-    expect(r3.points).toBe(20)
-    expect(r3.state.combo).toBe(3)
-    state = r3.state
+describe('点数：連鎖ボーナス（chainBonus）', () => {
+  it('1連鎖 = ボーナスなし', () => {
+    expect(chainBonus(1)).toBe(0)
   })
 
-  it('3秒を超えたらコンボは1に戻る', () => {
+  it('2連鎖 = +100点', () => {
+    expect(chainBonus(2)).toBe(100)
+  })
+
+  it('3連鎖 = +200点', () => {
+    expect(chainBonus(3)).toBe(200)
+  })
+
+  it('4連鎖 = +300点', () => {
+    expect(chainBonus(4)).toBe(300)
+  })
+
+  it('5連鎖以上 = +400点まで', () => {
+    expect(chainBonus(5)).toBe(400)
+    expect(chainBonus(10)).toBe(400)
+  })
+})
+
+describe('点数：recordEat（連鎖含む）', () => {
+  it('1回だけ食べたら連鎖表示とボーナスなし', () => {
     let state = createScoreState()
-    // 1回目：1000ms
+    const r1 = recordEat(state, 1, 1, 1000)
+    expect(r1.state.chain).toBe(1)
+    expect(r1.bonus).toBe(0)
+    expect(r1.points).toBe(10) // 基本点のみ
+  })
+
+  it('2.5秒以内に2回食べたら2連鎖、+100点', () => {
+    let state = createScoreState()
     const r1 = recordEat(state, 1, 1, 1000)
     state = r1.state
 
-    // 2回目：2000ms後（コンボ2）
-    const r2 = recordEat(state, 1, 1, 2000)
-    expect(r2.state.combo).toBe(2)
+    const r2 = recordEat(state, 1, 1, 2000) // 1秒後
+    expect(r2.state.chain).toBe(2)
+    expect(r2.bonus).toBe(100)
+    expect(r2.points).toBe(110) // 基本点10 + ボーナス100
+  })
+
+  it('2.5秒を過ぎてから食べたら1から数え直す', () => {
+    let state = createScoreState()
+    const r1 = recordEat(state, 1, 1, 1000)
+    state = r1.state
+
+    const r2 = recordEat(state, 1, 1, 2000) // 1秒後、2連鎖
+    expect(r2.state.chain).toBe(2)
     state = r2.state
 
-    // 3回目：6000ms後（3秒超過）→ コンボ1に戻る
-    const r3 = recordEat(state, 1, 1, 6000)
-    expect(r3.state.combo).toBe(1)
-    expect(r3.points).toBe(10) // 10点 × 1倍
+    const r3 = recordEat(state, 1, 1, 5000) // 3秒後（2.5秒超過）→ 1連鎖
+    expect(r3.state.chain).toBe(1)
+    expect(r3.bonus).toBe(0)
+    expect(r3.points).toBe(10)
+  })
+
+  it('3連鎖、4連鎖、5連鎖以上のボーナスが決まりどおり', () => {
+    let state = createScoreState()
+    // 1連鎖目
+    const r1 = recordEat(state, 1, 1, 1000)
+    state = r1.state
+
+    // 2連鎖目（+100）
+    const r2 = recordEat(state, 1, 1, 2000)
+    expect(r2.state.chain).toBe(2)
+    expect(r2.bonus).toBe(100)
+    state = r2.state
+
+    // 3連鎖目（+200）
+    const r3 = recordEat(state, 1, 1, 3000)
+    expect(r3.state.chain).toBe(3)
+    expect(r3.bonus).toBe(200)
+    state = r3.state
+
+    // 4連鎖目（+300）
+    const r4 = recordEat(state, 1, 1, 4000)
+    expect(r4.state.chain).toBe(4)
+    expect(r4.bonus).toBe(300)
+    state = r4.state
+
+    // 5連鎖目（+400）
+    const r5 = recordEat(state, 1, 1, 5000)
+    expect(r5.state.chain).toBe(5)
+    expect(r5.bonus).toBe(400)
+    state = r5.state
+
+    // 6連鎖目（+400、頭打ち）
+    const r6 = recordEat(state, 1, 1, 6000)
+    expect(r6.state.chain).toBe(6)
+    expect(r6.bonus).toBe(400)
   })
 
   it('合計点数が正しく加算される', () => {
     let state = createScoreState()
-    // 1回目：10点
+    // 1回目：10点（1連鎖、ボーナスなし）
     const r1 = recordEat(state, 1, 1, 1000)
     state = r1.state
     expect(state.score).toBe(10)
 
-    // 2回目：20点（コンボ2倍）
+    // 2回目：110点（2連鎖、基本点10 + ボーナス100）
     const r2 = recordEat(state, 1, 1, 2000)
     state = r2.state
-    expect(state.score).toBe(30)
+    expect(state.score).toBe(120)
 
-    // 3回目：20点（コンボ2倍、頭打ち）
+    // 3回目：210点（3連鎖、基本点10 + ボーナス200）
     const r3 = recordEat(state, 1, 1, 3000)
     state = r3.state
-    expect(state.score).toBe(50)
+    expect(state.score).toBe(330)
   })
 })
 
-describe('点数：recordGrow（育ちボーナス、コンボ倍率をかけない）', () => {
-  it('育ちボーナスはコンボ倍率をかけない', () => {
+describe('点数：recordGrow（育ちボーナス、連鎖ボーナスをかけない）', () => {
+  it('育ちボーナスは連鎖ボーナスをかけない', () => {
     let state = createScoreState()
-    // コンボ2の状態にする
+    // 2連鎖の状態にする
     const r1 = recordEat(state, 1, 1, 1000)
     state = r1.state
     const r2 = recordEat(state, 1, 1, 2000)
     state = r2.state
-    expect(state.combo).toBe(2)
+    expect(state.chain).toBe(2)
 
-    // 育ちボーナス：ハエ = 50点（コンボ倍率をかけない）
+    // 育ちボーナス：ハエ = 50点（連鎖ボーナスをかけない）
     const r3 = recordGrow(state, 1)
     expect(r3.bonus).toBe(50)
     expect(r3.state.score).toBe(state.score + 50)
   })
 })
 
-describe('点数：recordGolden（金色ボーナス、コンボ倍率をかけない）', () => {
-  it('金色ボーナスはコンボ倍率をかけない', () => {
+describe('点数：recordGolden（金色ボーナス、連鎖ボーナスをかけない）', () => {
+  it('金色ボーナスは連鎖ボーナスをかけない', () => {
     let state = createScoreState()
-    // コンボ2の状態にする
+    // 2連鎖の状態にする
     const r1 = recordEat(state, 1, 1, 1000)
     state = r1.state
     const r2 = recordEat(state, 1, 1, 2000)
     state = r2.state
-    expect(state.combo).toBe(2)
+    expect(state.chain).toBe(2)
 
-    // 金色ボーナス：ハエ = 100点（コンボ倍率をかけない）
+    // 金色ボーナス：ハエ = 100点（連鎖ボーナスをかけない）
     const r3 = recordGolden(state, 1)
     expect(r3.bonus).toBe(100)
     expect(r3.state.score).toBe(state.score + 100)

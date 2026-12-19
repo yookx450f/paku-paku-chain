@@ -3,7 +3,7 @@
  * 音声ファイルは使わず、その場で音を合成する。
  */
 
-import { FLY_BUZZ, HAWK_CRY, SNAKE_HISS, LIZARD_RUSTLE, MANTIS_FLAP } from './constants'
+import { FLY_BUZZ, HAWK_CRY, SNAKE_HISS, LIZARD_RUSTLE, MANTIS_FLAP, CHAIN } from './constants'
 
 /** AudioContext のシングルトン（初回操作後に生成） */
 let audioContext: AudioContext | null = null
@@ -612,6 +612,32 @@ export function playMantisFlap(isDrop = false): void {
  */
 export function isAnimalSoundPlaying(kind: string): boolean {
   return animalSounds.has(kind)
+}
+
+/**
+ * 連鎖音（2026-12-19 追加）。
+ * 連鎖数が増えるほど少し高くなる短い音を1回鳴らす。
+ * 動物ごとの音や食べる音は消さず、上書きもしない。
+ * 音をオフにしたら鳴らない。
+ * @param chain 連鎖数（2以上）
+ */
+export function playChain(chain: number): void {
+  if (!soundEnabled) return
+  if (chain < 2) return
+  const ctx = getAudioContext()
+  const gain = ctx.createGain()
+  const osc = ctx.createOscillator()
+  osc.type = 'sine'
+  // 連鎖数が増えるほど少し高くなる（2連鎖で基本、以降1段ずつ上がる）
+  const frequency = CHAIN.SOUND_BASE_HZ + (chain - 2) * CHAIN.SOUND_STEP_HZ
+  osc.frequency.value = frequency
+  const dur = CHAIN.SOUND_DURATION_SEC
+  gain.gain.setValueAtTime(CHAIN.SOUND_VOLUME, ctx.currentTime)
+  gain.gain.linearRampToValueAtTime(0, ctx.currentTime + dur)
+  osc.connect(gain)
+  gain.connect(ctx.destination)
+  osc.start()
+  osc.stop(ctx.currentTime + dur)
 }
 
 /**

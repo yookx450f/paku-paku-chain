@@ -1,37 +1,70 @@
-import { T3, GOLDEN } from '../game/constants'
+import { T3, GOLDEN, CHAIN } from '../game/constants'
 
 /**
- * 点数とコンボの状態。
+ * 点数と連鎖の状態。
+ *
+ * 2026-12-19: 既存の「コンボ」を「連鎖」に整理した。
+ * - 受付時間を 3秒 → 2.5秒（CHAIN.WINDOW_SEC）に変更。
+ * - コンボ倍率（2コンボで2倍、以降2倍頭打ち）は廃止し、
+ *   代わりに連鎖ボーナス（2連鎖+100、3連鎖+200、4連鎖+300、5連鎖以上+400）を
+ *   食べた得点に「加算」する形へ寄せた。倍率とボーナスの二重計上をなくすため。
+ * - 金色になる食べ方も連鎖の1回として数える。
  */
 export interface ScoreState {
   /** 合計点数 */
   score: number
-  /** コンボ数（0ならコンボなし） */
-  combo: number
+  /** 連鎖数（0なら連鎖なし。1回食べたら1） */
+  chain: number
   /** 前回食べた時刻（ms、performance.now() ベース。0なら未食） */
   lastEatTime: number
 }
 
 /**
- * 点数とコンボの状態を新規作成する。
+ * 点数と連鎖の状態を新規作成する。
  */
 export function createScoreState(): ScoreState {
-  return { score: 0, combo: 0, lastEatTime: 0 }
+  return { score: 0, chain: 0, lastEatTime: 0 }
 }
 
 /**
- * コンボ倍率を計算する。
- * 2コンボで2倍、それ以上は2倍で頭打ち。
- * @param combo コンボ数
- * @returns 倍率（1以上、T3.COMBO_MAX_MULTIPLIER 以下）
+ * 連鎖数を計算する。
+ *
+ * ルール：
+ * - 動物が食べたら連鎖の数え始め（1連鎖）。
+ * - 前回食べてから CHAIN.WINDOW_SEC 秒以内に別の動物が食べたら連鎖数+1。
+ * - CHAIN.WINDOW_SEC 秒を過ぎたら連鎖は終わり、次に食べたときは1から数え直す。
+ * - 初回（lastEatTime === 0）は1として扱う。
+ *
+ * @param state 現在の状態
+ * @param now 現在の時刻（ms、performance.now() ベース）
+ * @returns 更新後の連鎖数
  */
-export function comboMultiplier(combo: number): number {
-  if (combo <= 1) return 1
-  return Math.min(combo, T3.COMBO_MAX_MULTIPLIER)
+export function nextChain(state: ScoreState, now: number): number {
+  if (state.lastEatTime === 0) return 1
+  if (now - state.lastEatTime > CHAIN.WINDOW_SEC * 1000) return 1
+  return state.chain + 1
 }
 
 /**
- * 食べた点数を計算する（コンボ倍率をかける前）。
+ * 連鎖ボーナスを計算する。
+ *
+ * - 1連鎖：0点（ボーナスなし）
+ * - 2連鎖：+100点
+ * - 3連鎖：+200点
+ * - 4連鎖：+300点
+ * - 5連鎖以上：+400点まで
+ *
+ * @param chain 連鎖数
+ * @returns ボーナス点
+ */
+export function chainBonus(chain: number): number {
+  if (chain < 2) return 0
+  if (chain >= 5) return CHAIN.BONUS_SCORE[5]
+  return CHAIN.BONUS_SCORE[chain]
+}
+
+/**
+ * 食べた点数を計算する（連鎖ボーナスをかける前）。
  * @param preyTier 獲物の種類（1〜4。ハエ〜ヘビ）
  * @param preyGrowthStage 獲物の育ち段階（1〜3）
  * @returns 基本点（種類ごとの基本点 × 育ち段階）
@@ -61,53 +94,46 @@ export function goldenBonus(predatorTier: number): number {
 }
 
 /**
- * 食べたあとの状態を計算する（コンボ含む）。
+ * 食べたあとの状態を計算する（連鎖含む）。
  *
  * ルール：
- * - 前回食べてから COMBO_WINDOW_SEC 秒以内に次を食べるとコンボ数が1増える。
- * - 3秒を超えたらコンボは1に戻る（＝この食べは1コンボ目）。
- * - 食べた点数にコンボ数ぶんの倍率がかかる（2コンボで2倍、以降2倍で頭打ち）。
- * - 育ちボーナスと巣立ちボーナスにはコンボ倍率をかけない（呼び出し側で）。
+ * - 動物が食べたら連鎖の数え始め（1連鎖）。
+ * - 前回食べてから CHAIN.WINDOW_SEC 秒以内に別の動物が食べたら連鎖数+1。
+ * - CHAIN.WINDOW_SEC 秒を過ぎたら連鎖は終わり、次に食べたときは1から数え直す。
+ * - 食べた得点に連鎖ボーナス（2連鎖+100〜5連鎖以上+400）を加算する。
+ *   既存のコンボ倍率（2コンボで2倍）は廃止し、ボーナスへ寄せた。
+ * - 育ちボーナスと金色ボーナスには連鎖ボーナスをかけない（呼び出し側で）。
  *
- * @param state 現在の点数とコンボの状態
+ * @param state 現在の点数と連鎖の状態
  * @param preyTier 獲物の種類（1〜4）
  * @param preyGrowthStage 獲物の育ち段階（1〜3）
  * @param now 現在の時刻（ms、performance.now() ベース）
- * @returns { state, points } 更新後の状態と、この食べで入った点数（コンボ倍率込み）
+ * @returns { state, points, bonus } 更新後の状態と、この食べで入った点数（基本点）と連鎖ボーナス
  */
 export function recordEat(
   state: ScoreState,
   preyTier: number,
   preyGrowthStage: number,
   now: number,
-): { state: ScoreState; points: number } {
-  // コンボ判定：前回から3秒以内ならコンボ数+1、超えていたら1に戻る
-  // 初回（lastEatTime === 0）はコンボ1として扱う
-  let combo: number
-  if (state.lastEatTime === 0) {
-    combo = 1
-  } else if (now - state.lastEatTime > T3.COMBO_WINDOW_SEC * 1000) {
-    combo = 1
-  } else {
-    combo = state.combo + 1
-  }
-
+): { state: ScoreState; points: number; bonus: number } {
+  const chain = nextChain(state, now)
   const base = eatScore(preyTier, preyGrowthStage)
-  const multiplier = comboMultiplier(combo)
-  const points = base * multiplier
+  const bonus = chainBonus(chain)
+  const points = base + bonus
 
   return {
     state: {
       score: state.score + points,
-      combo,
+      chain,
       lastEatTime: now,
     },
     points,
+    bonus,
   }
 }
 
 /**
- * 育ったときのボーナスを加える（コンボ倍率をかけない）。
+ * 育ったときのボーナスを加える（連鎖ボーナスをかけない）。
  * @param state 現在の状態
  * @param predatorTier 食べる側の種類（1〜5）
  * @returns { state, bonus } 更新後の状態と入ったボーナス
@@ -124,7 +150,7 @@ export function recordGrow(
 }
 
 /**
- * 金色になったときのボーナスを加える（コンボ倍率をかけない）。
+ * 金色になったときのボーナスを加える（連鎖ボーナスをかけない）。
  * @param state 現在の状態
  * @param predatorTier 食べる側の種類（1〜5）
  * @returns { state, bonus } 更新後の状態と入ったボーナス
