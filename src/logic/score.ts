@@ -294,3 +294,67 @@ export function recordGolden(
 export function goldenEatenScore(preyTier: number, preyGrowthStage: number): number {
   return eatScore(preyTier, preyGrowthStage) * GOLDEN.EATEN_SCORE_MULTIPLIER
 }
+
+/**
+ * 節目の点数（2026-12-24 追加）。
+ * 10,000点ごとの節目表示で使う。
+ */
+export const MILESTONE_STEP = 10000
+
+/**
+ * 節目表示の状態（2026-12-24 追加）。
+ * 1回のプレイで、各節目は1回だけ表示する。
+ */
+export interface MilestoneState {
+  /** 表示済みの最大の節目（0ならまだ何も表示していない） */
+  shown: number
+}
+
+/**
+ * 節目表示の状態を新規作成する。
+ */
+export function createMilestoneState(): MilestoneState {
+  return { shown: 0 }
+}
+
+/**
+ * 節目表示の判定（純粋関数、2026-12-24 追加）。
+ *
+ * ルール：
+ * - スコアが節目未満から節目以上へ変わったときだけ表示する。
+ * - 1回の加算で複数の節目を越えた場合は、越えた中で一番大きい節目だけを1回表示する。
+ * - 各節目は1回のプレイで1回だけ表示する。
+ * - 節目表示そのものでは点数を加えない。
+ *
+ * @param state 現在の節目表示の状態
+ * @param prevScore 加算前のスコア
+ * @param newScore 加算後のスコア
+ * @returns { state, milestone } 更新後の状態と、表示する節目（表示しない場合は null）
+ */
+export function checkMilestone(
+  state: MilestoneState,
+  prevScore: number,
+  newScore: number,
+): { state: MilestoneState; milestone: number | null } {
+  // 越えた中で一番大きい節目を求める
+  const highest = Math.floor(newScore / MILESTONE_STEP) * MILESTONE_STEP
+  // 表示済み以上の節目は表示しない（各節目は1回だけ）
+  if (highest <= state.shown) {
+    return { state, milestone: null }
+  }
+  // 節目未満から節目以上へ変わったときだけ表示する
+  if (prevScore < highest) {
+    return { state: { shown: highest }, milestone: highest }
+  }
+  return { state, milestone: null }
+}
+
+/**
+ * 節目の点数を3桁ごとにカンマ区切りの文字列にする（2026-12-24 追加）。
+ * 例：10000 → "10,000"
+ * @param milestone 節目の点数
+ * @returns カンマ区切りの文字列
+ */
+export function formatMilestone(milestone: number): string {
+  return milestone.toLocaleString('en-US')
+}

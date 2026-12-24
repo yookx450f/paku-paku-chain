@@ -10,6 +10,7 @@ import {
   FLY_BUZZ,
   ECOSYSTEM,
   CHAIN,
+  MILESTONE,
   type SpeciesDef,
 } from '../game/constants'
 import { pickNextSpecies, pickFacing } from '../logic/spawn'
@@ -33,7 +34,7 @@ import {
   updateMouthFacing,
   isInGracePeriod,
 } from '../logic/ecosystem'
-import { createScoreState, recordEat, recordGrow, recordGolden, goldenEatenScore, type ScoreState } from '../logic/score'
+import { createScoreState, recordEat, recordGrow, recordGolden, goldenEatenScore, createMilestoneState, checkMilestone, formatMilestone, type ScoreState, type MilestoneState } from '../logic/score'
 import { createGameOverState, updateGameOver, afterDropGameOver, type GameOverState } from '../logic/gameOver'
 import { getDifficultyLevel, DIFFICULTY_LEVELS, type DifficultyLevel } from '../logic/difficulty'
 import {
@@ -51,6 +52,7 @@ import {
   playLizardRustle,
   playMantisFlap,
   playChain,
+  playMilestone,
   stopAnimalSounds,
   isSoundEnabled,
   setSoundEnabled,
@@ -154,6 +156,33 @@ const EATEN_STAR_DURATION_MS = 500
 
 /** 連鎖表示（2026-12-19 追加）。2連鎖以上で「○連鎖！」とボーナス点を大きく表示 */
 const chainDisplay = ref<ChainDisplay | null>(null)
+
+/** 節目表示の状態（2026-12-24 追加）。10,000点ごとの節目を初めて超えた瞬間に表示 */
+const milestoneState = ref<MilestoneState>(createMilestoneState())
+/** 節目表示の札（2026-12-24 追加）。表示する節目の点数と開始時刻。nullなら非表示 */
+const milestoneDisplay = ref<{ milestone: number; startTime: number } | null>(null)
+
+/**
+ * 節目表示の札のスタイルを計算する（2026-12-24 追加）。
+ * 盤面の上部、スコア表示の近くに小さな札として出す。
+ * 連鎖表示や金色ボーナス表示と重ならない位置にする。
+ * 重なる場合は、節目表示を少し下へずらす。
+ */
+const milestoneTagStyle = computed(() => {
+  if (!milestoneDisplay.value) return {}
+  const elapsed = performance.now() - milestoneDisplay.value.startTime
+  const progress = Math.min(1, elapsed / MILESTONE.DISPLAY_DURATION_MS)
+  // 最後の約0.4秒で薄くなって消える
+  const fadeStart = (MILESTONE.DISPLAY_DURATION_MS - MILESTONE.FADE_OUT_MS) / MILESTONE.DISPLAY_DURATION_MS
+  const alpha = progress < fadeStart ? 1 : 1 - (progress - fadeStart) / (1 - fadeStart)
+  // 連鎖表示や金色ボーナス表示と重ならないよう、少し下へずらす
+  // 連鎖表示は盤面の上部（y=10程度）にあるため、節目表示はもう少し下にする
+  const topOffset = chainDisplay.value ? 60 : 40
+  return {
+    top: `${topOffset}px`,
+    opacity: alpha,
+  }
+})
 
 /** 開発時のみ出力するログ（本番では何もしない） */
 const isDev = import.meta.env.DEV
@@ -358,6 +387,9 @@ function restart() {
   gameOverButtonsReady.value = false
   // 連鎖表示もリセット（2026-12-19 追加）
   chainDisplay.value = null
+  // 節目表示の状態もリセット（2026-12-24 追加）
+  milestoneState.value = createMilestoneState()
+  milestoneDisplay.value = null
   // AudioContext を解放（鳴っている音を止める）
   disposeAudio()
 }
@@ -601,6 +633,7 @@ function loop(time: number) {
       goldenCount.value += 1
       
       // 連鎖判定（recordEat を呼ぶ）
+      const prevScore = scoreState.value.score
       const eatResult = prey.state.isGolden
         ? { state: scoreState.value, points: goldenEatenScore(prey.state.species.tier, prey.state.growthStage), bonus: 0 }
         : recordEat(scoreState.value, prey.state.species.tier, prey.state.growthStage, now, predator.state.id, prey.state.id, predator.state.droppedAt)
@@ -636,6 +669,13 @@ function loop(time: number) {
       })
       // 効果音：金色になる
       playGolden()
+      // 節目表示の判定（2026-12-24 追加）：10,000点ごとの節目を初めて超えたか
+      const milestoneResult = checkMilestone(milestoneState.value, prevScore, scoreState.value.score)
+      milestoneState.value = milestoneResult.state
+      if (milestoneResult.milestone !== null) {
+        milestoneDisplay.value = { milestone: milestoneResult.milestone, startTime: now }
+        playMilestone()
+      }
       devLog(
         `[金色] ${predator.name} が最大段階で食べ物を食べて金色になりました（ボーナス${goldenResult.bonus}点）`,
       )
@@ -676,6 +716,7 @@ function loop(time: number) {
         )
       }
       // 食べた点数（連鎖含む）。金色の動物が食われた場合は2倍
+      const prevScore = scoreState.value.score
       const eatResult = prey.state.isGolden
         ? { state: scoreState.value, points: goldenEatenScore(prey.state.species.tier, prey.state.growthStage), bonus: 0 }
         : recordEat(scoreState.value, prey.state.species.tier, prey.state.growthStage, now, predator.state.id, prey.state.id, predator.state.droppedAt)
@@ -690,6 +731,13 @@ function loop(time: number) {
           startTime: now,
         }
         playChain(scoreState.value.chain)
+      }
+      // 節目表示の判定（2026-12-24 追加）：10,000点ごとの節目を初めて超えたか
+      const milestoneResult = checkMilestone(milestoneState.value, prevScore, scoreState.value.score)
+      milestoneState.value = milestoneResult.state
+      if (milestoneResult.milestone !== null) {
+        milestoneDisplay.value = { milestone: milestoneResult.milestone, startTime: now }
+        playMilestone()
       }
       // 開発用コンソール記録（2026-12-19 追加）：連鎖候補と連鎖成立を記録
       if (isDev) {
@@ -759,6 +807,11 @@ function loop(time: number) {
   // 連鎖表示の更新（2026-12-19 追加）：0.8秒たったら消す
   if (chainDisplay.value && now - chainDisplay.value.startTime >= CHAIN.DISPLAY_DURATION_MS) {
     chainDisplay.value = null
+  }
+
+  // 節目表示の更新（2026-12-24 追加）：約1.6秒たったら消す
+  if (milestoneDisplay.value && now - milestoneDisplay.value.startTime >= MILESTONE.DISPLAY_DURATION_MS) {
+    milestoneDisplay.value = null
   }
 
   // 連鎖候補の期限切れチェック（2026-12-19 追加）
@@ -872,6 +925,15 @@ onBeforeUnmount(() => {
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
     ></canvas>
+    <!-- 節目表示の札（2026-12-24 追加）：10,000点ごとの節目を初めて超えたときだけ出す -->
+    <div
+      v-if="milestoneDisplay"
+      class="milestone-tag"
+      :style="milestoneTagStyle"
+    >
+      <span class="milestone-star">⭐</span>
+      <span class="milestone-text">{{ formatMilestone(milestoneDisplay.milestone) }}点突破</span>
+    </div>
     <div v-if="showLevelUp" class="level-up">
       {{ levelUpMessage }}
     </div>
@@ -1148,6 +1210,44 @@ onBeforeUnmount(() => {
   font-weight: bold;
   text-align: center;
   animation: levelUpFade 1s ease-out;
+}
+
+/* 節目表示の札（2026-12-24 追加）：10,000点ごとの節目を初めて超えたときだけ出す */
+.milestone-tag {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1e2430;
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: bold;
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.milestone-star {
+  margin-right: 6px;
+}
+
+.milestone-text {
+  font-size: 14px;
+}
+
+/* スマートフォン縦画面での調整 */
+@media (max-width: 768px) {
+  .milestone-tag {
+    font-size: 12px;
+    padding: 5px 12px;
+  }
+  
+  .milestone-text {
+    font-size: 12px;
+  }
 }
 
 @keyframes levelUpFade {

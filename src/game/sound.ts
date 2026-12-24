@@ -3,7 +3,7 @@
  * 音声ファイルは使わず、その場で音を合成する。
  */
 
-import { FLY_BUZZ, HAWK_CRY, SNAKE_HISS, LIZARD_RUSTLE, MANTIS_FLAP, CHAIN } from './constants'
+import { FLY_BUZZ, HAWK_CRY, SNAKE_HISS, LIZARD_RUSTLE, MANTIS_FLAP, CHAIN, MILESTONE } from './constants'
 
 /** AudioContext のシングルトン（初回操作後に生成） */
 let audioContext: AudioContext | null = null
@@ -633,6 +633,31 @@ export function playChain(chain: number): void {
   osc.frequency.value = frequency
   const dur = CHAIN.SOUND_DURATION_SEC
   gain.gain.setValueAtTime(CHAIN.SOUND_VOLUME, ctx.currentTime)
+  gain.gain.linearRampToValueAtTime(0, ctx.currentTime + dur)
+  osc.connect(gain)
+  gain.connect(ctx.destination)
+  osc.start()
+  osc.stop(ctx.currentTime + dur)
+}
+
+/**
+ * 節目表示の音（2026-12-24 追加）。
+ * 10,000点ごとの節目を初めて超えた瞬間に、小さな音を1回だけ鳴らす。
+ * 既存の音と重なってうるさくならない小さな音。
+ * 音をオフにしたら鳴らない。
+ * 既存音と同時なら、この音を省略してよい（canPlaySound で間隔管理）。
+ */
+export function playMilestone(): void {
+  if (!soundEnabled) return
+  // 既存の音と重ならないよう、最小間隔チェックを通す
+  if (!canPlaySound()) return
+  const ctx = getAudioContext()
+  const gain = ctx.createGain()
+  const osc = ctx.createOscillator()
+  osc.type = 'sine'
+  osc.frequency.value = MILESTONE.SOUND_HZ
+  const dur = MILESTONE.SOUND_DURATION_SEC
+  gain.gain.setValueAtTime(MILESTONE.SOUND_VOLUME, ctx.currentTime)
   gain.gain.linearRampToValueAtTime(0, ctx.currentTime + dur)
   osc.connect(gain)
   gain.connect(ctx.destination)

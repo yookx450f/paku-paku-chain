@@ -12,6 +12,10 @@ import {
   goldenBonus,
   addChainCandidate,
   removeExpiredCandidates,
+  createMilestoneState,
+  checkMilestone,
+  formatMilestone,
+  MILESTONE_STEP,
 } from '../score'
 import { GOLDEN, CHAIN } from '../../game/constants'
 
@@ -467,5 +471,84 @@ describe('点数：連鎖判定（recordEat）', () => {
     // トカゲ（500）はカマキリ（800）より前に落としたので2連鎖
     expect(r2.state.chain).toBe(2)
     expect(r2.bonus).toBe(500)
+  })
+})
+
+describe('点数：節目表示（checkMilestone, formatMilestone）', () => {
+  it('MILESTONE_STEP は10000', () => {
+    expect(MILESTONE_STEP).toBe(10000)
+  })
+
+  it('9,900 → 9,999 は表示しない', () => {
+    const state = createMilestoneState()
+    const result = checkMilestone(state, 9900, 9999)
+    expect(result.milestone).toBeNull()
+    expect(result.state.shown).toBe(0)
+  })
+
+  it('9,900 → 10,000 は「10,000点突破」を表示する', () => {
+    const state = createMilestoneState()
+    const result = checkMilestone(state, 9900, 10000)
+    expect(result.milestone).toBe(10000)
+    expect(result.state.shown).toBe(10000)
+  })
+
+  it('10,000 → 10,100 は表示しない', () => {
+    let state = createMilestoneState()
+    // まず10,000点突破を表示する
+    const r1 = checkMilestone(state, 9900, 10000)
+    expect(r1.milestone).toBe(10000)
+    state = r1.state
+    // 10,000 → 10,100 は表示しない
+    const r2 = checkMilestone(state, 10000, 10100)
+    expect(r2.milestone).toBeNull()
+    expect(r2.state.shown).toBe(10000)
+  })
+
+  it('19,900 → 20,050 は「20,000点突破」を表示する', () => {
+    const state = createMilestoneState()
+    const result = checkMilestone(state, 19900, 20050)
+    expect(result.milestone).toBe(20000)
+    expect(result.state.shown).toBe(20000)
+  })
+
+  it('9,000 → 31,000 は「30,000点突破」だけを表示する', () => {
+    const state = createMilestoneState()
+    const result = checkMilestone(state, 9000, 31000)
+    expect(result.milestone).toBe(30000)
+    expect(result.state.shown).toBe(30000)
+  })
+
+  it('リスタート後の0 → 10,000 は「10,000点突破」を表示する', () => {
+    const state = createMilestoneState()
+    const result = checkMilestone(state, 0, 10000)
+    expect(result.milestone).toBe(10000)
+    expect(result.state.shown).toBe(10000)
+  })
+
+  it('formatMilestone は3桁ごとにカンマを入れる', () => {
+    expect(formatMilestone(10000)).toBe('10,000')
+    expect(formatMilestone(20000)).toBe('20,000')
+    expect(formatMilestone(30000)).toBe('30,000')
+    expect(formatMilestone(100000)).toBe('100,000')
+  })
+
+  it('同じ節目は2回表示しない', () => {
+    let state = createMilestoneState()
+    const r1 = checkMilestone(state, 9900, 10000)
+    expect(r1.milestone).toBe(10000)
+    state = r1.state
+    const r2 = checkMilestone(state, 10000, 10100)
+    expect(r2.milestone).toBeNull()
+  })
+
+  it('節目未満から節目以上へ変わったときだけ表示する', () => {
+    const state = createMilestoneState()
+    // 9,999 → 10,000 は表示する
+    const r1 = checkMilestone(state, 9999, 10000)
+    expect(r1.milestone).toBe(10000)
+    // 10,000 → 10,000 は表示しない
+    const r2 = checkMilestone(state, 10000, 10000)
+    expect(r2.milestone).toBeNull()
   })
 })
