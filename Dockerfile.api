@@ -5,6 +5,7 @@ COPY src/server/package.json src/server/package-lock.json ./
 RUN npm ci
 COPY src/server/ ./
 COPY src/logic/ranking.ts ./logic/ranking.ts
+COPY src/server/host-routing.ts ./host-routing.ts
 RUN npm run build
 
 # ---- runtime stage: Nodeで実行 ----
