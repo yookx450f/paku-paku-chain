@@ -163,24 +163,28 @@ const milestoneState = ref<MilestoneState>(createMilestoneState())
 const milestoneDisplay = ref<{ milestone: number; startTime: number } | null>(null)
 
 /**
- * 節目表示の札のスタイルを計算する（2026-12-24 追加）。
- * 盤面の上部、スコア表示の近くに小さな札として出す。
+ * 節目表示の札のスタイルを計算する（2026-12-24 追加、2026-12-24 に派手に調整）。
+ * 盤面上部の中央寄り（ヘッダーの下、盤面の上から約12〜18%）に出す。
  * 連鎖表示や金色ボーナス表示と重ならない位置にする。
- * 重なる場合は、節目表示を少し下へずらす。
+ * 重なる場合は、節目表示を少し上、連鎖・金色表示を少し下へずらす。
  */
 const milestoneTagStyle = computed(() => {
   if (!milestoneDisplay.value) return {}
   const elapsed = performance.now() - milestoneDisplay.value.startTime
   const progress = Math.min(1, elapsed / MILESTONE.DISPLAY_DURATION_MS)
-  // 最後の約0.4秒で薄くなって消える
+  // 最後の約0.45秒で薄くなって消える
   const fadeStart = (MILESTONE.DISPLAY_DURATION_MS - MILESTONE.FADE_OUT_MS) / MILESTONE.DISPLAY_DURATION_MS
   const alpha = progress < fadeStart ? 1 : 1 - (progress - fadeStart) / (1 - fadeStart)
-  // 連鎖表示や金色ボーナス表示と重ならないよう、少し下へずらす
-  // 連鎖表示は盤面の上部（y=10程度）にあるため、節目表示はもう少し下にする
-  const topOffset = chainDisplay.value ? 60 : 40
+  // 0.18秒で少し小さい状態からぽんと大きくなる
+  const animProgress = Math.min(1, elapsed / MILESTONE.ANIMATION_MS)
+  const scale = 0.7 + 0.3 * animProgress
+  // 連鎖表示や金色ボーナス表示と重ならないよう、位置をずらす
+  // 連鎖表示は盤面の上部にあるため、節目表示はもう少し上にする
+  const topOffset = chainDisplay.value ? 50 : 30
   return {
     top: `${topOffset}px`,
     opacity: alpha,
+    transform: `translateX(-50%) scale(${scale})`,
   }
 })
 
@@ -893,7 +897,7 @@ onBeforeUnmount(() => {
           <span v-else class="next-dot" :style="{ background: nextSpecies.color }"></span>
           <span class="next-name">{{ nextSpecies.name }}</span>
         </div>
-        <div class="score">
+        <div class="score" :class="{ 'score-milestone': milestoneDisplay }">
           <span class="score-label">点数</span>
           <span class="score-value">{{ scoreState.score }}</span>
         </div>
@@ -925,14 +929,15 @@ onBeforeUnmount(() => {
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
     ></canvas>
-    <!-- 節目表示の札（2026-12-24 追加）：10,000点ごとの節目を初めて超えたときだけ出す -->
+    <!-- 節目表示の札（2026-12-24 追加、2026-12-24 に派手に調整）：10,000点ごとの節目を初めて超えたときだけ出す -->
     <div
       v-if="milestoneDisplay"
       class="milestone-tag"
       :style="milestoneTagStyle"
     >
-      <span class="milestone-star">⭐</span>
+      <span class="milestone-star">★</span>
       <span class="milestone-text">{{ formatMilestone(milestoneDisplay.milestone) }}点突破</span>
+      <span class="milestone-star">★</span>
     </div>
     <div v-if="showLevelUp" class="level-up">
       {{ levelUpMessage }}
@@ -1122,6 +1127,12 @@ onBeforeUnmount(() => {
   gap: 8px;
   color: #1e2430;
   font-size: 14px;
+  transition: transform 0.18s ease-out, color 0.18s ease-out;
+}
+
+.score.score-milestone {
+  transform: scale(1.15);
+  color: #ffd700;
 }
 
 .score-value {
@@ -1212,41 +1223,51 @@ onBeforeUnmount(() => {
   animation: levelUpFade 1s ease-out;
 }
 
-/* 節目表示の札（2026-12-24 追加）：10,000点ごとの節目を初めて超えたときだけ出す */
+/* 節目表示の札（2026-12-24 追加、2026-12-24 に派手に調整）：10,000点ごとの節目を初めて超えたときだけ出す */
 .milestone-tag {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
   z-index: 2;
-  background: rgba(255, 255, 255, 0.92);
-  color: #1e2430;
-  padding: 6px 14px;
-  border-radius: 8px;
-  font-size: 14px;
+  background: rgba(30, 36, 48, 0.85);
+  color: #ffd700;
+  padding: 10px 20px;
+  border-radius: 12px;
+  border: 2px solid #ffd700;
+  font-size: 20px;
   font-weight: bold;
   text-align: center;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
   pointer-events: none;
   white-space: nowrap;
+  max-width: 70%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 
 .milestone-star {
-  margin-right: 6px;
+  font-size: 18px;
 }
 
 .milestone-text {
-  font-size: 14px;
+  font-size: 20px;
 }
 
 /* スマートフォン縦画面での調整 */
 @media (max-width: 768px) {
   .milestone-tag {
-    font-size: 12px;
-    padding: 5px 12px;
+    font-size: 18px;
+    padding: 8px 16px;
   }
   
   .milestone-text {
-    font-size: 12px;
+    font-size: 18px;
+  }
+  
+  .milestone-star {
+    font-size: 16px;
   }
 }
 
