@@ -1,23 +1,15 @@
 /**
- * ビルド版番号の管理。
- * ビルドごとに変わる版番号を生成し、新版検知に使う。
+ * ビルド版番号（2026-12-24 追加）。
+ *
+ * vite.config.ts の define で import.meta.env.VITE_APP_VERSION に
+ * ビルド時刻のISO文字列が入る。開発中（define がない場合）は
+ * 'dev' を返す。
  */
 
 /**
- * 版番号を生成する。
- * ビルド時にタイムスタンプを使う。
- * @returns 版番号（例: "2026-12-24T03:45:00Z"）
+ * 現在の版番号を返す。
+ * @returns 版番号（ビルド時刻のISO文字列、または 'dev'）
  */
-export function generateVersion(): string {
-  return new Date().toISOString()
-}
-
-/**
- * 現在の版番号を取得する。
- * @returns 版番号
- */
-export function getCurrentVersion(): string {
-  // import.meta.env.VITE_APP_VERSION が設定されていればそれを使う
-  // なければ generateVersion() の結果を使う
-  return import.meta.env.VITE_APP_VERSION || generateVersion()
+export function getVersion(): string {
+  return import.meta.env.VITE_APP_VERSION ?? 'dev'
 }

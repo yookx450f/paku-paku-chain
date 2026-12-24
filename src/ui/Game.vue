@@ -63,7 +63,8 @@ import { loadAllImages, getAnimalImage } from '../game/images'
 import Ranking from './Ranking.vue'
 import RankingSubmit from './RankingSubmit.vue'
 import type { ChainDisplay } from '../game/render'
-import { checkForNewVersion, getVersion } from '../version-check'
+import { checkVersion, markVersionSeen } from '../version-check'
+import { getVersion } from '../version'
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 
@@ -100,6 +101,8 @@ const soundEnabled = ref(isSoundEnabled())
 const imagesLoaded = ref(false)
 /** 新版通知の表示状態（2026-12-24 追加） */
 const showNewVersionNotice = ref(false)
+/** 次のゲーム開始時に読み直すか（2026-12-24 追加）。プレイ中に新版を検知したとき true */
+let pendingReload = false
 /** 現在の版番号（2026-12-24 追加） */
 const version = ref(getVersion())
 
@@ -401,6 +404,13 @@ function restart() {
   milestoneDisplay.value = null
   // AudioContext を解放（鳴っている音を止める）
   disposeAudio()
+  // 新版の読み直し（2026-12-24 追加）：プレイ中に新版を検知していたら、
+  // 次のゲーム開始時に新版へ読み直す。盤面はすでにリセット済みなので安全。
+  if (pendingReload) {
+    pendingReload = false
+    markVersionSeen()
+    window.location.reload()
+  }
 }
 
 function toggleSound() {
@@ -470,6 +480,32 @@ function onPointerMove(e: PointerEvent) {
 function onPointerUp(e: PointerEvent) {
   guideX = toGameX(e.clientX)
   drop()
+}
+
+/**
+ * 画面に戻ってきたときの新版検知（2026-12-24 追加）。
+ * プレイ中でなければ新版へ自動で読み直す。
+ * プレイ中なら盤面を消さず、小さな通知を出し、次のゲーム開始時に読み直す。
+ */
+function onVisibilityChange() {
+  if (document.visibilityState !== 'visible') return
+  const result = checkVersion()
+  if (result === 'updated') {
+    if (isPlaying()) {
+      // プレイ中：盤面を消さずに通知する。次のゲーム開始時に読み直す。
+      showNewVersionNotice.value = true
+      pendingReload = true
+    } else {
+      // プレイ中でない：新版へ自動で読み直す（同じ版では markVersionSeen により再度読み直さない）
+      markVersionSeen()
+      window.location.reload()
+    }
+  }
+}
+
+/** プレイ中かどうか（落とした動物があり、ゲームオーバーでない、ランキングを開いていない） */
+function isPlaying(): boolean {
+  return animals.length > 0 && !isGameOver.value && !showRanking.value && !showRankingSubmit.value
 }
 
 function loop(time: number) {
@@ -863,6 +899,20 @@ onMounted(async () => {
   loadSoundSetting()
   soundEnabled.value = isSoundEnabled()
   
+  // 新版検知（2026-12-24 追加）：ゲーム開始前に新版があるか確認する。
+  // プレイ中でない（まだ絵も読み込んでいない）ので、新版なら一度だけ読み直す。
+  // 同じ版では markVersionSeen により再度読み直さない（無限リロード防止）。
+  // 確認に失敗してもゲームはそのまま遊べる。
+  const versionResult = checkVersion()
+  if (versionResult === 'updated') {
+    markVersionSeen()
+    window.location.reload()
+    return
+  }
+  if (versionResult === 'first-visit') {
+    markVersionSeen()
+  }
+  
   // 絵を読み込む（ゲーム開始前）
   await loadAllImages()
   imagesLoaded.value = true
@@ -871,22 +921,14 @@ onMounted(async () => {
   gameStartTime = performance.now()
   resize()
   window.addEventListener('resize', resize)
+  window.addEventListener('visibilitychange', onVisibilityChange)
   rafId = requestAnimationFrame(loop)
-  
-  // 新版検知を開始（ゲーム開始前なので isPlaying=false）
-  checkForNewVersion(false, () => {
-    // プレイ中に新版を検知したときのコールバック
-    showNewVersionNotice.value = true
-    // 5秒後に通知を消す
-    setTimeout(() => {
-      showNewVersionNotice.value = false
-    }, 5000)
-  })
 })
 
 onBeforeUnmount(() => {
   cancelAnimationFrame(rafId)
   window.removeEventListener('resize', resize)
+  window.removeEventListener('visibilitychange', onVisibilityChange)
   if (engine) {
     Matter.Composite.clear(engine.world, false)
     Matter.Engine.clear(engine)
@@ -1456,33 +1498,35 @@ onBeforeUnmount(() => {
   }
 }
 
-/* 新版通知（2026-12-24 追加）：プレイ中に新版を検知したとき表示 */
+/* 新版通知（2026-12-24 追加）：プレイ中に新版を検知したとき、盤面を消さずに小さく表示 */
 .new-version-notice {
   position: absolute;
-  bottom: 20px;
+  bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 10;
-  background: rgba(30, 36, 48, 0.9);
+  background: rgba(30, 36, 48, 0.85);
   color: #e0e6ef;
-  padding: 12px 24px;
+  padding: 8px 16px;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 12px;
   text-align: center;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
   pointer-events: none;
   white-space: nowrap;
+  max-width: 90%;
 }
 
-/* 版番号表示（2026-12-24 追加）：画面の端に小さく表示 */
+/* 版番号表示（2026-12-24 追加）：画面の端に小さく表示（遊びの邪魔にならない） */
 .version-display {
   position: absolute;
-  bottom: 8px;
-  right: 8px;
+  bottom: 4px;
+  right: 6px;
   z-index: 5;
-  color: rgba(255, 255, 255, 0.5);
-  font-size: 10px;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 9px;
   font-family: monospace;
   pointer-events: none;
+  user-select: none;
 }
 </style>

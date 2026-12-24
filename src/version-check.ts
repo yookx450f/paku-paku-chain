@@ -1,59 +1,59 @@
 /**
- * 新版検知と自動リロードの機能。
- * ビルドごとに変わる版番号を監視し、新版があればリロードする。
+ * 新版検知と自動リロードの機能（2026-12-24 追加）。
+ *
+ * - ビルドごとに変わる版番号（VITE_APP_VERSION）を localStorage に覚えておく。
+ * - ゲーム開始前（プレイ中でないとき）に新版を見つけたら、同じ版では一度だけ
+ *   自動で読み直す（無限リロード防止）。
+ * - プレイ中に新版を見つけたら、盤面を消さずに小さな通知を出し、
+ *   次のゲーム開始（リスタート）時に読み直す。
+ * - 版確認に失敗してもゲームはそのまま遊べる（try/catch で握りつぶす）。
  */
 
-import { getCurrentVersion } from './version'
+import { getVersion } from './version'
 
-/** 前回チェックした版番号を保存するキー（localStorage） */
-const VERSION_STORAGE_KEY = 'paku-paku-chain-version'
-
-/** リロード済みフラグを保存するキー（無限リロード防止） */
-const RELOAD_FLAG_KEY = 'paku-paku-chain-reloaded'
+/** 覚えている版番号のキー（localStorage） */
+const VERSION_KEY = 'pakuPakuChainVersion'
 
 /**
- * 新版があるかチェックし、必要ならリロードする。
- * プレイ中でなければ自動リロード、プレイ中なら通知のみ。
- * @param isPlaying プレイ中のかどうか
- * @param onNewVersionDetected 新版検知時のコールバック（プレイ中の通知用）
+ * 新版の検知結果。
+ * - 'first-visit': 初回訪問（版番号の記録がない）。リロードしない。
+ * - 'updated': 新版がある。
+ * - 'same': 同じ版。
+ * - 'error': 確認に失敗（localStorage が使えないなど）。
  */
-export function checkForNewVersion(
-  isPlaying: boolean,
-  onNewVersionDetected?: () => void,
-): void {
-  const currentVersion = getCurrentVersion()
-  const storedVersion = localStorage.getItem(VERSION_STORAGE_KEY)
-  const reloadedFlag = localStorage.getItem(RELOAD_FLAG_KEY)
+export type VersionCheckResult = 'first-visit' | 'updated' | 'same' | 'error'
 
-  // 版番号が異なる場合
-  if (storedVersion !== currentVersion) {
-    // 同じ版では一度だけリロードする（無限リロード防止）
-    if (reloadedFlag !== currentVersion) {
-      localStorage.setItem(RELOAD_FLAG_KEY, currentVersion)
-      localStorage.setItem(VERSION_STORAGE_KEY, currentVersion)
-
-      if (!isPlaying) {
-        // プレイ中でなければ自動リロード
-        window.location.reload()
-        return
-      }
+/**
+ * 新版があるか確認する。
+ * @returns 検知結果
+ */
+export function checkVersion(): VersionCheckResult {
+  try {
+    const current = getVersion()
+    const stored = localStorage.getItem(VERSION_KEY)
+    if (stored === null) {
+      // 初回訪問：今の版を記録するだけ（リロードしない）
+      localStorage.setItem(VERSION_KEY, current)
+      return 'first-visit'
     }
-
-    // プレイ中なら通知のみ
-    if (isPlaying && onNewVersionDetected) {
-      onNewVersionDetected()
+    if (stored !== current) {
+      return 'updated'
     }
-  } else {
-    // 版番号が同じ場合は、リロードフラグをクリア
-    localStorage.removeItem(RELOAD_FLAG_KEY)
-    localStorage.setItem(VERSION_STORAGE_KEY, currentVersion)
+    return 'same'
+  } catch {
+    // localStorage が使えない環境では確認できないが、ゲームは止めない
+    return 'error'
   }
 }
 
 /**
- * 現在の版番号を取得する。
- * @returns 版番号
+ * 新版を確定して、今の版番号を記録する。
+ * リロードしたあとも同じ版では再度リロードしないようにする。
  */
-export function getVersion(): string {
-  return getCurrentVersion()
+export function markVersionSeen(): void {
+  try {
+    localStorage.setItem(VERSION_KEY, getVersion())
+  } catch {
+    // 記録できなくてもゲームはそのまま遊べる
+  }
 }
