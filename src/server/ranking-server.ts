@@ -6,7 +6,10 @@
  * - game.digicross.jp（家族・ママ友用）: /app/data/ranking.json（既存のまま）
  * - pakupaku.digicross.jp（一般公開用）: /app/data/ranking-public.json（空から開始）
  * - localhost / 127.0.0.1（ローカル開発）: 家族・ママ友用として扱う
- * - それ以外のホスト名: 家族・ママ友用に寄せる（新しい保存先は作らない）
+ * - それ以外の知らないホスト名: エラーを返す。登録も一覧もせず、どちらの保存先にも触れない。
+ *
+ * テスト記録の削除の入口は存在しない。
+ * 管理のために記録を消す場合は、サーバー側でファイルを直接直す手順を使う（docs/spec.md 9.7参照）。
  */
 
 import express from 'express'
@@ -31,11 +34,16 @@ const DATA_FILES: Record<string, string> = {
 
 /**
  * ホスト名からデータファイルのパスを決める。
+ * 未知のホスト名のときは null を返す（保存先を決めない）。
  * @param host リクエストの Host ヘッダー
- * @returns データファイルのパス
+ * @returns データファイルのパス、または未知のホスト名のときは null
  */
-function resolveDataFile(host: string | undefined): string {
-  return DATA_FILES[resolveBoard(host)]
+function resolveDataFile(host: string | undefined): string | null {
+  const board = resolveBoard(host)
+  if (board === null) {
+    return null
+  }
+  return DATA_FILES[board]
 }
 
 // レート制限：短時間に大量登録できないよう、緩い制限を入れる
@@ -88,6 +96,13 @@ function saveEntries(dataFile: string, entries: RankingEntry[]): void {
 
 // ランキング登録
 app.post('/api/ranking/submit', (req, res) => {
+  // 未知のホスト名はエラーを返す。家族側にも公開側にも触れない。
+  const dataFile = resolveDataFile(req.get('host'))
+  if (dataFile === null) {
+    res.status(400).json({ success: false, message: 'このホスト名ではランキングを使えません' })
+    return
+  }
+
   // IPアドレスを保存しない（個人情報保護）
   // レート制限のみ行い、IPアドレスは保存しない
   const ip = req.ip || 'unknown'
@@ -98,7 +113,6 @@ app.post('/api/ranking/submit', (req, res) => {
   }
   
   const request: RankingSubmitRequest = req.body
-  const dataFile = resolveDataFile(req.get('host'))
   
   const entries = loadEntries(dataFile)
   const result = submitRankingEntry(entries, request)
@@ -117,25 +131,16 @@ app.post('/api/ranking/submit', (req, res) => {
 
 // ランキング一覧取得
 app.get('/api/ranking/list', (req, res) => {
+  // 未知のホスト名はエラーを返す。家族側にも公開側にも触れない。
   const dataFile = resolveDataFile(req.get('host'))
+  if (dataFile === null) {
+    res.status(400).json({ success: false, message: 'このホスト名ではランキングを使えません' })
+    return
+  }
+
   const entries = loadEntries(dataFile)
   const list = getRankingList(entries)
   res.json({ entries: list })
-})
-
-// テスト記録の削除（確認用）
-app.delete('/api/ranking/test-entry', (req, res) => {
-  const { name } = req.body
-  if (name !== 'テスト太郎') {
-    res.status(400).json({ success: false, message: 'テスト太郎のみ削除できます' })
-    return
-  }
-  
-  const dataFile = resolveDataFile(req.get('host'))
-  const entries = loadEntries(dataFile)
-  const filtered = entries.filter(e => e.name !== 'テスト太郎')
-  saveEntries(dataFile, filtered)
-  res.json({ success: true, deleted: entries.length - filtered.length })
 })
 
 // サーバー起動

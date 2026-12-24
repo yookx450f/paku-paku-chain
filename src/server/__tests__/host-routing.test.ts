@@ -29,20 +29,19 @@ describe('ランキングの保存先：ホスト名による振り分け', () =
     expect(resolveBoard('PakuPaku.DigiCross.JP')).toBe(PUBLIC_BOARD)
   })
 
-  it('知らないホスト名では新しい保存先を作らず、家族・ママ友用に寄せる', () => {
-    expect(resolveBoard('example.com')).toBe(FAMILY_BOARD)
-    expect(resolveBoard('evil.pakupaku.digicross.jp')).toBe(FAMILY_BOARD)
-    expect(resolveBoard('pakupaku.digicross.jp.evil.com')).toBe(FAMILY_BOARD)
-    expect(resolveBoard('')).toBe(FAMILY_BOARD)
-    expect(resolveBoard(undefined)).toBe(FAMILY_BOARD)
+  it('知らないホスト名では保存先を決めず、家族側にも公開側にも寄せない（null を返す）', () => {
+    expect(resolveBoard('example.com')).toBeNull()
+    expect(resolveBoard('evil.pakupaku.digicross.jp')).toBeNull()
+    expect(resolveBoard('pakupaku.digicross.jp.evil.com')).toBeNull()
+    expect(resolveBoard('')).toBeNull()
+    expect(resolveBoard(undefined)).toBeNull()
   })
 
-  it('保存先は決められた2つから選ぶ', () => {
+  it('保存先は決められた2つから選ぶ（未知のホスト名は含めない）', () => {
     const boards = new Set([
       resolveBoard('game.digicross.jp'),
       resolveBoard('pakupaku.digicross.jp'),
       resolveBoard('localhost'),
-      resolveBoard('example.com'),
     ])
     expect(boards).toEqual(new Set([FAMILY_BOARD, PUBLIC_BOARD]))
   })
