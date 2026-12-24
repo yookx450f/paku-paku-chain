@@ -63,6 +63,7 @@ import { loadAllImages, getAnimalImage } from '../game/images'
 import Ranking from './Ranking.vue'
 import RankingSubmit from './RankingSubmit.vue'
 import type { ChainDisplay } from '../game/render'
+import { checkForNewVersion, getVersion } from '../version-check'
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 
@@ -97,6 +98,10 @@ const showLevelUp = ref(false)
 const levelUpMessage = ref('')
 const soundEnabled = ref(isSoundEnabled())
 const imagesLoaded = ref(false)
+/** 新版通知の表示状態（2026-12-24 追加） */
+const showNewVersionNotice = ref(false)
+/** 現在の版番号（2026-12-24 追加） */
+const version = ref(getVersion())
 
 /** 点数とコンボの状態 */
 const scoreState = ref<ScoreState>(createScoreState())
@@ -867,6 +872,16 @@ onMounted(async () => {
   resize()
   window.addEventListener('resize', resize)
   rafId = requestAnimationFrame(loop)
+  
+  // 新版検知を開始（ゲーム開始前なので isPlaying=false）
+  checkForNewVersion(false, () => {
+    // プレイ中に新版を検知したときのコールバック
+    showNewVersionNotice.value = true
+    // 5秒後に通知を消す
+    setTimeout(() => {
+      showNewVersionNotice.value = false
+    }, 5000)
+  })
 })
 
 onBeforeUnmount(() => {
@@ -1005,6 +1020,12 @@ onBeforeUnmount(() => {
       @not-updated="onRankingNotUpdated"
       @failed="onRankingFailed"
     />
+    <!-- 新版通知（2026-12-24 追加）：プレイ中に新版を検知したとき表示 -->
+    <div v-if="showNewVersionNotice" class="new-version-notice">
+      新しい版があります。次のゲームで反映されます
+    </div>
+    <!-- 版番号表示（2026-12-24 追加）：画面の端に小さく表示 -->
+    <div class="version-display">v{{ version }}</div>
   </div>
 </template>
 
@@ -1433,5 +1454,35 @@ onBeforeUnmount(() => {
     padding: 14px 24px;
     font-size: 16px;
   }
+}
+
+/* 新版通知（2026-12-24 追加）：プレイ中に新版を検知したとき表示 */
+.new-version-notice {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  background: rgba(30, 36, 48, 0.9);
+  color: #e0e6ef;
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-size: 14px;
+  text-align: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* 版番号表示（2026-12-24 追加）：画面の端に小さく表示 */
+.version-display {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  z-index: 5;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 10px;
+  font-family: monospace;
+  pointer-events: none;
 }
 </style>
