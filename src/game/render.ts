@@ -94,24 +94,40 @@ export function render(
   ctx.fillRect(0, BOX_HEIGHT - soilHeight, BOX_WIDTH, soilHeight)
 
   // 地面より下：濃い茶色から黒に近い茶色へのグラデーション
+  // 箱の壁より外側（左右）も同じグラデーションで埋める
   const groundGradient = ctx.createLinearGradient(0, BOX_HEIGHT, 0, h / scale)
   groundGradient.addColorStop(0, BACKGROUND.GROUND_GRADIENT_TOP)
   groundGradient.addColorStop(1, BACKGROUND.GROUND_GRADIENT_BOTTOM)
   ctx.fillStyle = groundGradient
+  // 箱の左端より左側も埋める
+  ctx.fillRect(-offsetX / scale, BOX_HEIGHT, offsetX / scale, (h / scale) - BOX_HEIGHT)
+  // 箱の中を埋める
   ctx.fillRect(0, BOX_HEIGHT, BOX_WIDTH, (h / scale) - BOX_HEIGHT)
+  // 箱の右端より右側も埋める
+  const rightStart = BOX_WIDTH
+  const rightWidth = (w - offsetX) / scale - rightStart
+  if (rightWidth > 0) {
+    ctx.fillRect(rightStart, BOX_HEIGHT, rightWidth, (h / scale) - BOX_HEIGHT)
+  }
 
-  // 箱の壁と床
-  ctx.strokeStyle = '#e0e6ef'
-  ctx.lineWidth = 2
-  ctx.beginPath()
-  // 左壁
-  ctx.moveTo(0, 0)
-  ctx.lineTo(0, BOX_HEIGHT)
-  // 床
-  ctx.lineTo(BOX_WIDTH, BOX_HEIGHT)
-  // 右壁
-  ctx.lineTo(BOX_WIDTH, 0)
-  ctx.stroke()
+// 箱の壁と床
+ctx.lineWidth = 2
+
+// 左壁・右壁
+ctx.strokeStyle = '#e0e6ef'
+ctx.beginPath()
+ctx.moveTo(0, 0)
+ctx.lineTo(0, BOX_HEIGHT)
+ctx.moveTo(BOX_WIDTH, 0)
+ctx.lineTo(BOX_WIDTH, BOX_HEIGHT)
+ctx.stroke()
+
+// 床
+ctx.strokeStyle = '#4a2c17'
+ctx.beginPath()
+ctx.moveTo(0, BOX_HEIGHT)
+ctx.lineTo(BOX_WIDTH, BOX_HEIGHT)
+ctx.stroke()
 
   // 上限の線
   // 下から75%の位置 = 上から25%の位置
