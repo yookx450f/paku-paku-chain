@@ -84,6 +84,9 @@ export const BACKGROUND = {
   SOIL_HEIGHT_RATIO: 0.05,
   /** 土の帯の色 */
   SOIL_COLOR: '#8b6f47',
+  /** 地面より下のグラデーション：濃い茶色から黒に近い茶色へ */
+  GROUND_GRADIENT_TOP: '#4a2c17',
+  GROUND_GRADIENT_BOTTOM: '#24150d',
 } as const
 
 /** 金色の動物で使う数値 */

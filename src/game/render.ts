@@ -93,6 +93,13 @@ export function render(
   ctx.fillStyle = BACKGROUND.SOIL_COLOR
   ctx.fillRect(0, BOX_HEIGHT - soilHeight, BOX_WIDTH, soilHeight)
 
+  // 地面より下：濃い茶色から黒に近い茶色へのグラデーション
+  const groundGradient = ctx.createLinearGradient(0, BOX_HEIGHT, 0, h / scale)
+  groundGradient.addColorStop(0, BACKGROUND.GROUND_GRADIENT_TOP)
+  groundGradient.addColorStop(1, BACKGROUND.GROUND_GRADIENT_BOTTOM)
+  ctx.fillStyle = groundGradient
+  ctx.fillRect(0, BOX_HEIGHT, BOX_WIDTH, (h / scale) - BOX_HEIGHT)
+
   // 箱の壁と床
   ctx.strokeStyle = '#e0e6ef'
   ctx.lineWidth = 2
