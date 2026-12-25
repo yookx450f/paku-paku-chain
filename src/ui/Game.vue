@@ -34,7 +34,7 @@ import {
   updateMouthFacing,
   isInGracePeriod,
 } from '../logic/ecosystem'
-import { createScoreState, recordEat, recordGrow, recordGolden, goldenEatenScore, createMilestoneState, checkMilestone, formatMilestone, type ScoreState, type MilestoneState } from '../logic/score'
+import { createScoreState, recordEat, recordGrow, recordGolden, createMilestoneState, checkMilestone, formatMilestone, type ScoreState, type MilestoneState } from '../logic/score'
 import { createGameOverState, updateGameOver, afterDropGameOver, type GameOverState } from '../logic/gameOver'
 import { getDifficultyLevel, DIFFICULTY_LEVELS, type DifficultyLevel } from '../logic/difficulty'
 import {
@@ -677,11 +677,9 @@ function loop(time: number) {
       applyGrowth(predator, goldenRadius)
       goldenCount.value += 1
       
-      // 連鎖判定（recordEat を呼ぶ）
+      // 連鎖判定（recordEat を呼ぶ）。金色の獲物でも通常と同じ流れで点数・連鎖を計算する
       const prevScore = scoreState.value.score
-      const eatResult = prey.state.isGolden
-        ? { state: scoreState.value, points: goldenEatenScore(prey.state.species.tier, prey.state.growthStage), bonus: 0 }
-        : recordEat(scoreState.value, prey.state.species.tier, prey.state.growthStage, now, predator.state.id, prey.state.id, predator.state.droppedAt)
+      const eatResult = recordEat(scoreState.value, prey.state.species.tier, prey.state.growthStage, now, predator.state.id, prey.state.id, predator.state.droppedAt, prey.state.isGolden)
       scoreState.value = eatResult.state
       
       // 連鎖表示と音（2026-12-19 追加）：2連鎖以上で「○連鎖！」とボーナス点を表示、連鎖音が鳴る
@@ -760,11 +758,9 @@ function loop(time: number) {
           `[育った] ${predator.name} が段階${oldGrowthStage} → ${predator.state.growthStage} に育ちました（半径 ${predator.radius.toFixed(2)}、ボーナス${growResult.bonus}点）`,
         )
       }
-      // 食べた点数（連鎖含む）。金色の動物が食われた場合は2倍
+      // 食べた点数（連鎖含む）。金色の動物が食われた場合は2倍（recordEat 内で計算し合計へ加える）
       const prevScore = scoreState.value.score
-      const eatResult = prey.state.isGolden
-        ? { state: scoreState.value, points: goldenEatenScore(prey.state.species.tier, prey.state.growthStage), bonus: 0 }
-        : recordEat(scoreState.value, prey.state.species.tier, prey.state.growthStage, now, predator.state.id, prey.state.id, predator.state.droppedAt)
+      const eatResult = recordEat(scoreState.value, prey.state.species.tier, prey.state.growthStage, now, predator.state.id, prey.state.id, predator.state.droppedAt, prey.state.isGolden)
       scoreState.value = eatResult.state
       // 連鎖表示と音（2026-12-19 追加）：2連鎖以上で「○連鎖！」とボーナス点を表示、連鎖音が鳴る
       if (eatResult.bonus > 0) {

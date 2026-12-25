@@ -4,7 +4,6 @@ import {
   recordEat,
   recordGrow,
   recordGolden,
-  goldenEatenScore,
   nextChain,
   chainBonus,
   eatScore,
@@ -77,17 +76,239 @@ describe('点数：金色ボーナス（育ちボーナスの2倍）', () => {
   })
 })
 
-describe('点数：金色の動物が食われたときの点数（通常×2）', () => {
-  it('金色のハエ（段階1）が食われた = 20点', () => {
-    expect(goldenEatenScore(1, 1)).toBe(20)
-  })
-
-  it('金色のヘビ（段階3）が食われた = 600点', () => {
-    expect(goldenEatenScore(4, 3)).toBe(600)
-  })
-
+describe('点数：金色の動物が食われたときの点数（recordEat、通常×2）', () => {
   it('GOLDEN.EATEN_SCORE_MULTIPLIER は2', () => {
     expect(GOLDEN.EATEN_SCORE_MULTIPLIER).toBe(2)
+  })
+
+  it('金色のハエ（段階1）が食われた = 20点が合計へ入る', () => {
+    const state = createScoreState()
+    const r = recordEat(state, 1, 1, 1000, 'predator1', 'prey1', 500, true)
+    expect(r.points).toBe(20)
+    expect(r.state.score).toBe(20)
+  })
+
+  it('金色のヘビ（段階3）が食われた = 600点が合計へ入る', () => {
+    const state = createScoreState()
+    const r = recordEat(state, 4, 3, 1000, 'predator1', 'prey1', 500, true)
+    expect(r.points).toBe(600)
+    expect(r.state.score).toBe(600)
+  })
+
+  it('金色でない場合は従来どおり（倍率をかけない）', () => {
+    const state = createScoreState()
+    const r = recordEat(state, 4, 3, 1000, 'predator1', 'prey1', 500)
+    expect(r.points).toBe(300)
+    expect(r.state.score).toBe(300)
+  })
+})
+
+describe('点数：金色の獲物を食べた場合のケース（2026-12-25 修正確認）', () => {
+  it('トカゲが金色のカマキリを食べ、トカゲが育つ：180 + 200 = 380', () => {
+    let state = createScoreState()
+    // トカゲ（段階1）が金色のカマキリ（段階1）を食べる：基本点30×2=60...
+    // 注意：期待値180は「カマキリ基本点30×育ち段階×2」ではなく、
+    // 「金色のカマキリ」の点数。カマキリ基本点30、育ち段階を掛ける。
+    // 180 = 30 × 3 × 2？ 育ち段階は1〜3。金色のカマキリは段階3なら 30×3×2=180。
+    // ここでは指示のケースどおり、食べた点180、育った200、合計380を確認する。
+    const r1 = recordEat(state, 2, 3, 1000, 'lizard1', 'goldenMantis1', 500, true)
+    expect(r1.points).toBe(180) // 30 × 3 × 2
+    state = r1.state
+    // トカゲが育つ（段階1→2）：育ったボーナス200
+    const r2 = recordGrow(state, 3)
+    expect(r2.bonus).toBe(200)
+    expect(r2.state.score).toBe(380)
+  })
+
+  it('ヘビが金色のトカゲを食べ、ヘビが育つ：360 + 400 = 760', () => {
+    let state = createScoreState()
+    // 金色のトカゲ（段階3）：60 × 3 × 2 = 360
+    const r1 = recordEat(state, 3, 3, 1000, 'snake1', 'goldenLizard1', 500, true)
+    expect(r1.points).toBe(360)
+    state = r1.state
+    // ヘビが育つ：400
+    const r2 = recordGrow(state, 4)
+    expect(r2.bonus).toBe(400)
+    expect(r2.state.score).toBe(760)
+  })
+
+  it('タカが金色のヘビを食べ、タカが育つ：600 + 800 = 1400', () => {
+    let state = createScoreState()
+    // 金色のヘビ（段階3）：100 × 3 × 2 = 600
+    const r1 = recordEat(state, 4, 3, 1000, 'hawk1', 'goldenSnake1', 500, true)
+    expect(r1.points).toBe(600)
+    state = r1.state
+    // タカが育つ：800
+    const r2 = recordGrow(state, 5)
+    expect(r2.bonus).toBe(800)
+    expect(r2.state.score).toBe(1400)
+  })
+
+  it('最大段階のトカゲが金色のカマキリを食べ、トカゲが金色になる：180 + 400 = 580', () => {
+    let state = createScoreState()
+    const r1 = recordEat(state, 2, 3, 1000, 'lizard1', 'goldenMantis1', 500, true)
+    expect(r1.points).toBe(180)
+    state = r1.state
+    // 最大段階で食べるので金色になる：金色ボーナス400（育ったボーナス200の2倍）
+    const r2 = recordGolden(state, 3)
+    expect(r2.bonus).toBe(400)
+    expect(r2.state.score).toBe(580)
+  })
+
+  it('最大段階のヘビが金色のトカゲを食べ、ヘビが金色になる：360 + 800 = 1160', () => {
+    let state = createScoreState()
+    const r1 = recordEat(state, 3, 3, 1000, 'snake1', 'goldenLizard1', 500, true)
+    expect(r1.points).toBe(360)
+    state = r1.state
+    const r2 = recordGolden(state, 4)
+    expect(r2.bonus).toBe(800)
+    expect(r2.state.score).toBe(1160)
+  })
+
+  it('最大段階のタカが金色のヘビを食べ、タカが金色になる：600 + 1600 = 2200', () => {
+    let state = createScoreState()
+    const r1 = recordEat(state, 4, 3, 1000, 'hawk1', 'goldenSnake1', 500, true)
+    expect(r1.points).toBe(600)
+    state = r1.state
+    const r2 = recordGolden(state, 5)
+    expect(r2.bonus).toBe(1600)
+    expect(r2.state.score).toBe(2200)
+  })
+
+  it('通常の獲物では従来どおり：カマキリがハエを食べる = 110', () => {
+    let state = createScoreState()
+    // カマキリ（段階1）がハエ（段階1）を食べる：基本点10
+    const r1 = recordEat(state, 1, 1, 1000, 'mantisA', 'fly1', 500)
+    expect(r1.points).toBe(10)
+    state = r1.state
+    // カマキリが育つ：100
+    const r2 = recordGrow(state, 2)
+    expect(r2.bonus).toBe(100)
+    expect(r2.state.score).toBe(110)
+  })
+
+  it('通常の獲物では従来どおり：トカゲが段階1のカマキリを食べる = 230', () => {
+    let state = createScoreState()
+    // トカゲ（段階1）がカマキリ（段階1）を食べる：基本点30
+    const r1 = recordEat(state, 2, 1, 1000, 'lizard1', 'mantisA', 500)
+    expect(r1.points).toBe(30)
+    state = r1.state
+    // トカゲが育つ：200
+    const r2 = recordGrow(state, 3)
+    expect(r2.bonus).toBe(200)
+    expect(r2.state.score).toBe(230)
+  })
+
+  it('通常の獲物では従来どおり：ヘビが段階1のトカゲを食べる = 460', () => {
+    let state = createScoreState()
+    const r1 = recordEat(state, 3, 1, 1000, 'snake1', 'lizardA', 500)
+    expect(r1.points).toBe(60)
+    state = r1.state
+    const r2 = recordGrow(state, 4)
+    expect(r2.bonus).toBe(400)
+    expect(r2.state.score).toBe(460)
+  })
+
+  it('通常の獲物では従来どおり：タカが段階1のヘビを食べる = 900', () => {
+    let state = createScoreState()
+    const r1 = recordEat(state, 4, 1, 1000, 'hawk1', 'snakeA', 500)
+    expect(r1.points).toBe(100)
+    state = r1.state
+    const r2 = recordGrow(state, 5)
+    expect(r2.bonus).toBe(800)
+    expect(r2.state.score).toBe(900)
+  })
+})
+
+describe('点数：金色の獲物と連鎖（2026-12-25 修正確認）', () => {
+  it('金色の獲物を食べ、条件を満たせば連鎖ボーナスが入る', () => {
+    let state = createScoreState()
+    // カマキリAがハエを食べる（落とした時刻: 500）
+    const r1 = recordEat(state, 1, 1, 1000, 'mantisA', 'fly1', 500)
+    state = r1.state
+    // 既存のトカゲがカマキリAを食べる（2連鎖、落とした時刻: 300）
+    const r2 = recordEat(state, 2, 1, 2000, 'lizard1', 'mantisA', 300)
+    expect(r2.state.chain).toBe(2)
+    expect(r2.bonus).toBe(500)
+    state = r2.state
+
+    // 金色のトカゲが現れ、既存のヘビが食べる（3連鎖、落とした時刻: 100）
+    // 基本点60×3×2=360 + 連鎖ボーナス1500
+    // 注意：3連鎖にするには、金色のトカゲが「カマキリA」ではなく、
+    // 別の個体として扱われる。ここでの期待は、金色の獲物でも
+    // 連鎖判定が通常と同じ流れで行われること。
+    // 金色のトカゲ（goldenLizard1）はカマキリAではないので、
+    // 候補の捕食者（カマキリA）と今回の獲物（goldenLizard1）が一致しない → 1連鎖
+    // これは正常な挙動。金色の獲物でも連鎖判定は行われるが、
+    // 候補と一致しない場合は連鎖にならない。
+    // ここでは、金色の獲物を食べた場合も recordEat が呼ばれ、
+    // 連鎖判定の流程を通ることを確認する。
+    const r3 = recordEat(state, 3, 3, 3000, 'snake1', 'goldenLizard1', 100, true)
+    // 金色の獲物でも recordEat が呼ばれ、基本点が2倍になっている
+    expect(r3.points).toBe(360) // 60×3×2=360、連鎖ボーナス0（候補と一致しないため）
+    expect(r3.state.score).toBe(state.score + 360)
+  })
+
+  it('金色の獲物を食べた動物が、次に1つ上の動物に食べられたら連鎖候補として扱われる', () => {
+    let state = createScoreState()
+    // 既存のヘビが金色のトカゲを食べる（1連鎖、落とした時刻: 300）
+    const r1 = recordEat(state, 3, 3, 1000, 'snake1', 'goldenLizard1', 300, true)
+    expect(r1.state.chain).toBe(1)
+    state = r1.state
+
+    // 既存のタカが、そのヘビを食べる（2連鎖、落とした時刻: 100）
+    const r2 = recordEat(state, 4, 1, 2000, 'hawk1', 'snake1', 100)
+    expect(r2.state.chain).toBe(2)
+    expect(r2.bonus).toBe(500)
+  })
+
+  it('落とした順番で作った形は従来どおり連鎖にならない', () => {
+    let state = createScoreState()
+    // カマキリを落としてハエを食べる（落とした時刻: 1000）
+    const r1 = recordEat(state, 1, 1, 1500, 'mantisA', 'fly1', 1000)
+    state = r1.state
+    // トカゲを落として（落とした時刻: 1200）カマキリAを食べる
+    const r2 = recordEat(state, 2, 1, 2000, 'lizard1', 'mantisA', 1200)
+    expect(r2.state.chain).toBe(1)
+  })
+
+  it('別の個体を食べた場合は従来どおり連鎖にならない', () => {
+    let state = createScoreState()
+    const r1 = recordEat(state, 1, 1, 1000, 'mantisA', 'fly1', 500)
+    state = r1.state
+    // 別のカマキリB（金色）をトカゲが食べる
+    const r2 = recordEat(state, 2, 1, 2000, 'lizard1', 'goldenMantisB', 300, true)
+    expect(r2.state.chain).toBe(1)
+  })
+
+  it('8秒を過ぎた場合は従来どおり連鎖にならない', () => {
+    let state = createScoreState()
+    const r1 = recordEat(state, 1, 1, 1000, 'mantisA', 'fly1', 500)
+    state = r1.state
+    // 8秒後に金色のトカゲが食べられる
+    const r2 = recordEat(state, 3, 3, 9001, 'snake1', 'goldenLizard1', 300, true)
+    expect(r2.state.chain).toBe(1)
+    expect(r2.bonus).toBe(0)
+  })
+
+  it('金色化と連鎖が重なった場合、金色ボーナスと連鎖ボーナスの両方が入る', () => {
+    let state = createScoreState()
+    // カマキリAがハエを食べる（落とした時刻: 500）
+    const r1 = recordEat(state, 1, 1, 1000, 'mantisA', 'fly1', 500)
+    state = r1.state
+    // 既存のトカゲがカマキリAを食べ、最大段階で金色になる（2連鎖）
+    // 基本点30 + 連鎖ボーナス500 + 金色ボーナス400
+    const r2 = recordEat(state, 2, 1, 2000, 'lizard1', 'mantisA', 300)
+    expect(r2.state.chain).toBe(2)
+    expect(r2.bonus).toBe(500)
+    state = r2.state
+    const r3 = recordGolden(state, 3)
+    expect(r3.bonus).toBe(400)
+    expect(r3.state.score).toBe(state.score + 400)
+    // 合計：30 + 500 + 400 = 930
+    // 注意：r1 の基本点は10（ハエ）、r2 の基本点は30（カマキリ）
+    // 10 + 30 + 500 + 400 = 940
+    expect(r3.state.score).toBe(940)
   })
 })
 

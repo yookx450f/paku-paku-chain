@@ -192,12 +192,18 @@ export function goldenBonus(predatorTier: number): number {
  * - 候補は8秒で期限切れ。
  * - 食べた得点に連鎖ボーナス（2連鎖+500、3連鎖+1500、4連鎖+3000）を加算する。
  * - 育ちボーナスと金色ボーナスには連鎖ボーナスをかけない（呼び出し側で）。
+ * - 獲物が金色の場合（preyIsGolden=true）、食べた点は基本点×GOLDEN.EATEN_SCORE_MULTIPLIER（2倍）。
+ *   金色の獲物でも連鎖判定・連鎖候補の追加は通常と同じ流れで行う（2026-12-25 修正）。
  *
  * @param state 現在の点数と連鎖の状態
  * @param preyTier 獲物の種類（1〜4）
  * @param preyGrowthStage 獲物の育ち段階（1〜3）
  * @param now 現在の時刻（ms、performance.now() ベース）
- * @returns { state, points, bonus } 更新後の状態と、この食べで入った点数（基本点）と連鎖ボーナス
+ * @param predatorId 食べる側の個体ID
+ * @param preyId 食べられる側の個体ID
+ * @param predatorDroppedAt 食べる側の落とした時刻（ms）
+ * @param preyIsGolden 獲物が金色かどうか（省略時 false）
+ * @returns { state, points, bonus } 更新後の状態と、この食べで入った点数（基本点＋連鎖ボーナス）と連鎖ボーナス
  */
 export function recordEat(
   state: ScoreState,
@@ -207,6 +213,7 @@ export function recordEat(
   predatorId: string,
   preyId: string,
   predatorDroppedAt: number,
+  preyIsGolden = false,
 ): { state: ScoreState; points: number; bonus: number } {
   // 期限切れの候補を除去
   const validCandidates = removeExpiredCandidates(state.chainCandidates, now)
@@ -230,7 +237,8 @@ export function recordEat(
     }
   }
 
-  const base = eatScore(preyTier, preyGrowthStage)
+  // 基本点。金色の獲物なら2倍（GOLDEN.EATEN_SCORE_MULTIPLIER）
+  const base = eatScore(preyTier, preyGrowthStage) * (preyIsGolden ? GOLDEN.EATEN_SCORE_MULTIPLIER : 1)
   const bonus = chainBonus(chain)
   const points = base + bonus
 
@@ -283,16 +291,6 @@ export function recordGolden(
     state: { ...state, score: state.score + bonus },
     bonus,
   }
-}
-
-/**
- * 金色の動物が食われたときの点数を計算する（通常より高くする）。
- * @param preyTier 獲物の種類（1〜4）
- * @param preyGrowthStage 獲物の育ち段階（1〜3）
- * @returns 点数（通常 × GOLDEN.EATEN_SCORE_MULTIPLIER）
- */
-export function goldenEatenScore(preyTier: number, preyGrowthStage: number): number {
-  return eatScore(preyTier, preyGrowthStage) * GOLDEN.EATEN_SCORE_MULTIPLIER
 }
 
 /**
