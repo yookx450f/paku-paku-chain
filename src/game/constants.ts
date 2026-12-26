@@ -101,7 +101,7 @@ export const GOLDEN = {
   EATEN_SCORE_MULTIPLIER: 2,
 } as const
 
-/** T3 で使う数値（出現・救済・ストック・点数・コンボ・終了判定） */
+/** T3 で使う数値（出現・救済・ストック・点数・コンボ） */
 export const T3 = {
   /** 救済ルール：この匹数以上の種類が盤面にいたら救済の対象 */
   RESCUE_THRESHOLD: 6,
@@ -113,10 +113,18 @@ export const T3 = {
   COMBO_WINDOW_SEC: 3,
   /** コンボ倍率の上限（2コンボで2倍、それ以上は2倍で頭打ち） */
   COMBO_MAX_MULTIPLIER: 2,
-  /** 終了判定：上限の線を超えた状態がこの秒数続いたら終了 */
-  GAME_OVER_SECONDS: 2,
-  /** 終了判定：落とした直後この秒数間は判定しない */
-  GAME_OVER_GRACE_SEC: 1,
+} as const
+
+/** 終了判定（2026-12-26 追加）：危険時間ベースの判定 */
+export const GAME_OVER = {
+  /** ゲームオーバーになる危険時間（秒） */
+  DANGER_TIME_SEC: 2,
+  /** 落とした動物自身を判定しない時間（秒） */
+  DROP_GRACE_SEC: 0.5,
+  /** 線の下へ戻ったときの回復速度（倍率） */
+  RECOVERY_SPEED_MULTIPLIER: 2,
+  /** 1回の更新で扱う最大の時間差（秒） */
+  MAX_DELTA_TIME_SEC: 0.1,
 } as const
 
 /**

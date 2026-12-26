@@ -35,7 +35,7 @@ import {
   isInGracePeriod,
 } from '../logic/ecosystem'
 import { createScoreState, recordEat, recordGrow, recordGolden, createMilestoneState, checkMilestone, formatMilestone, type ScoreState, type MilestoneState } from '../logic/score'
-import { createGameOverState, updateGameOver, afterDropGameOver, type GameOverState } from '../logic/gameOver'
+import { createGameOverState, updateGameOver, type GameOverState } from '../logic/gameOver'
 import { getDifficultyLevel, DIFFICULTY_LEVELS, type DifficultyLevel } from '../logic/difficulty'
 import {
   playDrop,
@@ -335,9 +335,6 @@ function drop() {
   if (nextSpecies.value.name === 'カマキリ') {
     playMantisFlap(true)
   }
-  
-  // 終了判定の更新（落とした時刻を記録）
-  gameOverState.value = afterDropGameOver(gameOverState.value, now)
   
   // 次の動物を決める（救済ルールを適用。金色の動物は「食べる側」に数えない）
   const entries = animals.map((a) => ({ tier: a.state.species.tier, isGolden: a.state.isGolden }))
@@ -805,10 +802,10 @@ function loop(time: number) {
     }
   }
 
-  // 終了判定を更新
+  // 終了判定を更新（各動物の droppedAt を渡す）
   const gameOverResult = updateGameOver(
     gameOverState.value,
-    animals.map((a) => ({ y: a.body.position.y, droppedAt: cooldownUntil - DROP_COOLDOWN_SEC * 1000 })),
+    animals.map((a) => ({ y: a.body.position.y, droppedAt: a.state.droppedAt })),
     now,
   )
   gameOverState.value = gameOverResult.state
