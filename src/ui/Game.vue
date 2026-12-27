@@ -1202,7 +1202,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #ffd700;
+  color: #9a6b00;
   font-size: 14px;
 }
 
