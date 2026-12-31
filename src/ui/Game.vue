@@ -1023,7 +1023,7 @@ onBeforeUnmount(() => {
           :class="{ 'mode-toggle-sea': gameMode === 'sea' }"
           @click="switchMode"
         >
-          {{ gameMode === 'land' ? '🌊 シー' : '🏞️ リランド' }}
+          {{ gameMode === 'land' ? '🌊 海へ' : '🏞️ 陸へ' }}
         </button>
         <button class="restart" type="button" @click="restart">リスタート</button>
         <button class="ranking-btn" type="button" @click="showRankingList">ランキング</button>
