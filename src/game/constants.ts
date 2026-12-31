@@ -1,6 +1,9 @@
 /**
  * T1 で使う数値をすべてここに集約する。
  * 単位は「箱の幅 = 100」を基準にしたゲーム内単位。
+ *
+ * 2026-12-31: 海版（シー）モード用の定数を追加した。
+ * 陸版の値は一切変えていない。海版は SEA_SPECIES / SEA_SCORE / SEA_BACKGROUND を読む。
  */
 
 /** 箱（ゲーム内単位） */
@@ -28,6 +31,86 @@ export const SPECIES: SpeciesDef[] = [
   { tier: 4, name: 'ヘビ', radius: 11, rate: 0.1, color: '#9b5de5' },
   { tier: 5, name: 'タカ', radius: 14.5, rate: 0.05, color: '#b5651d' },
 ]
+
+/**
+ * 海版（シー）のモード定義（2026-12-31 追加）。
+ * 陸版の遊び・得点・連鎖・出現率・難易度・物理・終了判定・ランキング・バッジは一切変えない。
+ * 海版はここから値を読む。遊んで調整できるように、出現率・大きさ・得点はすべて表で持つ。
+ */
+
+/** 海版の1種ごとの定義 */
+export interface SeaSpeciesDef {
+  /** 名前 */
+  name: string
+  /** 段階（1〜8。下のほど小さい） */
+  tier: number
+  /** 半径（箱の幅=100） */
+  radius: number
+  /** 出現率（%）。Lv1 の初期値。表から読めるように percent で持つ */
+  ratePercent: number
+  /** 絵の表示倍率（横長の魚など、種類ごとに調整する） */
+  artScale: number
+  /** 色（絵が読み込めない場合の代替表示用） */
+  color: string
+}
+
+/**
+ * 海版の食物連鎖（下のほど小さい）。
+ * オキアミ → イワシ → アオリイカ → マアジ → スズキ → クロマグロ → ホホジロザメ → シャチ
+ * 出現率の初期案（Lv1）：30 / 24 / 18 / 12 / 8 / 4 / 2.5 / 1.5（%）
+ * 大きさの初期案（半径）：3.5 / 5 / 6.5 / 8 / 9.5 / 11 / 13 / 15
+ */
+export const SEA_SPECIES: SeaSpeciesDef[] = [
+  { name: 'オキアミ', tier: 1, radius: 3.5, ratePercent: 30, artScale: 1.2, color: '#f4a6b0' },
+  { name: 'イワシ', tier: 2, radius: 5, ratePercent: 24, artScale: 1.0, color: '#9fb8c8' },
+  { name: 'アオリイカ', tier: 3, radius: 6.5, ratePercent: 18, artScale: 0.9, color: '#d8c7e8' },
+  { name: 'マアジ', tier: 4, radius: 8, ratePercent: 12, artScale: 0.95, color: '#7f9fb5' },
+  { name: 'スズキ', tier: 5, radius: 9.5, ratePercent: 8, artScale: 0.9, color: '#8a9a7b' },
+  { name: 'クロマグロ', tier: 6, radius: 11, ratePercent: 4, artScale: 0.9, color: '#3d5a80' },
+  { name: 'ホホジロザメ', tier: 7, radius: 13, ratePercent: 2.5, artScale: 0.85, color: '#6c7a89' },
+  { name: 'シャチ', tier: 8, radius: 15, ratePercent: 1.5, artScale: 0.9, color: '#2b2d33' },
+]
+
+/**
+ * 海版の点数（2026-12-31 追加）。
+ * 獲物の基本点：オキアミ10 / イワシ20 / アオリイカ35 / マアジ55 / スズキ80 / クロマグロ120 / ホホジロザメ170
+ * （育ち段階を掛ける。シャチは食べられる側がいないので基本点なし）
+ * 育つボーナス：イワシ100 / アオリイカ150 / マアジ220 / スズキ320 / クロマグロ450 / ホホジロザメ650 / シャチ900
+ * 金色は2倍（陸版と同じ仕組み）。連鎖ボーナスは陸版と同じ（CHAIN.BONUS_SCORE）。
+ */
+export const SEA_SCORE = {
+  /** 獲物の基本点（段階1〜7の順。インデックス0がオキアミ） */
+  EAT_SCORE: [10, 20, 35, 55, 80, 120, 170],
+  /** 育つボーナス（食べる側。オキアミは食べる側にならないので0） */
+  GROW_BONUS: [0, 100, 150, 220, 320, 450, 650, 900],
+} as const
+
+/**
+ * 海版の背景（水色から深い青へのグラデーション＋泡）。
+ * 陸版の背景（BACKGROUND）は変えない。
+ */
+export const SEA_BACKGROUND = {
+  /** 海面（上） */
+  WATER_TOP: '#bde9f5',
+  /** 水色から中間 */
+  WATER_MID: '#4aa8c9',
+  /** 深い青（下） */
+  WATER_BOTTOM: '#0b3a5e',
+  /** 泡の色 */
+  BUBBLE_COLOR: 'rgba(255,255,255,0.35)',
+  /** 泡の数 */
+  BUBBLE_COUNT: 18,
+} as const
+
+/** 海版で使う難易度の経過時間（秒）。海版の出現率は sea の Lv1 固定。 */
+export const SEA_DIFFICULTY_TIMESTAMPS = {
+  /** Lv2 の開始時間（秒） */
+  LEVEL_2_START: 120,
+  /** Lv3 の開始時間（秒） */
+  LEVEL_3_START: 300,
+  /** Lv4 の開始時間（秒） */
+  LEVEL_4_START: 480,
+} as const
 
 /** 落とした直後の待ち時間（秒） */
 export const DROP_COOLDOWN_SEC = 0.5

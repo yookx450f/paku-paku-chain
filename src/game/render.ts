@@ -1,8 +1,9 @@
 import type Matter from 'matter-js'
-import { BOX_WIDTH, BOX_HEIGHT, LIMIT_LINE_FROM_BOTTOM_RATIO, BACKGROUND, GOLDEN, ART_DISPLAY_SCALE, FLY_FLAP_INTERVAL_MS, FLY_FLAP_OFFSET_RATIO, CHAIN } from './constants'
+import { BOX_WIDTH, BOX_HEIGHT, LIMIT_LINE_FROM_BOTTOM_RATIO, BACKGROUND, SEA_BACKGROUND, GOLDEN, ART_DISPLAY_SCALE, FLY_FLAP_INTERVAL_MS, FLY_FLAP_OFFSET_RATIO, CHAIN } from './constants'
 import type { AnimalBody } from './physics'
-import { getAnimalImage, hasImage } from './images'
+import { getAnimalImage, hasImage, getSeaAnimalImage, seaArtScale, isSeaSpecies } from './images'
 import { calculateDisplayRotation } from '../logic/ecosystem'
+import type { GameMode } from '../logic/spawn'
 
 /**
  * 星エフェクト（巣立ち・食べられた表現）。
@@ -64,50 +65,102 @@ export function render(
   elapsedMs: number = 0,
   guideFacing: { isLeft: boolean } = { isLeft: false },
   chainDisplay: ChainDisplay | null = null,
+  mode: GameMode = 'land',
 ) {
   const w = ctx.canvas.width
   const h = ctx.canvas.height
 
-  // 背景（キャンバス全体）：空のグラデーション（下から70%までは青空、そこから上へ向けて白に近づく）
-  const skyGradient = ctx.createLinearGradient(0, 0, 0, h)
-  skyGradient.addColorStop(0, BACKGROUND.SKY_TOP)
-  skyGradient.addColorStop(1 - BACKGROUND.SKY_BLUE_RATIO, BACKGROUND.SKY_MID)
-  skyGradient.addColorStop(1, BACKGROUND.SKY_BOTTOM)
-  ctx.fillStyle = skyGradient
-  ctx.fillRect(0, 0, w, h)
+  // 背景（キャンバス全体）
+  // 陸版：空のグラデーション（下から70%までは青空、そこから上へ向けて白に近づく）。変えない。
+  // 海版：水色から深い青へのグラデーション＋泡（2026-12-31 追加）。
+  if (mode === 'sea') {
+    const seaGradient = ctx.createLinearGradient(0, 0, 0, h)
+    seaGradient.addColorStop(0, SEA_BACKGROUND.WATER_TOP)
+    seaGradient.addColorStop(0.55, SEA_BACKGROUND.WATER_MID)
+    seaGradient.addColorStop(1, SEA_BACKGROUND.WATER_BOTTOM)
+    ctx.fillStyle = seaGradient
+    ctx.fillRect(0, 0, w, h)
+  } else {
+    const skyGradient = ctx.createLinearGradient(0, 0, 0, h)
+    skyGradient.addColorStop(0, BACKGROUND.SKY_TOP)
+    skyGradient.addColorStop(1 - BACKGROUND.SKY_BLUE_RATIO, BACKGROUND.SKY_MID)
+    skyGradient.addColorStop(1, BACKGROUND.SKY_BOTTOM)
+    ctx.fillStyle = skyGradient
+    ctx.fillRect(0, 0, w, h)
+  }
 
   ctx.save()
   ctx.translate(offsetX, offsetY)
   ctx.scale(scale, scale)
 
-  // 箱の内側：空のグラデーション（下から70%までは青空、そこから上へ向けて白に近づく）
-  const boxSkyGradient = ctx.createLinearGradient(0, 0, 0, BOX_HEIGHT)
-  boxSkyGradient.addColorStop(0, BACKGROUND.SKY_TOP)
-  boxSkyGradient.addColorStop(1 - BACKGROUND.SKY_BLUE_RATIO, BACKGROUND.SKY_MID)
-  boxSkyGradient.addColorStop(1, BACKGROUND.SKY_BOTTOM)
-  ctx.fillStyle = boxSkyGradient
-  ctx.fillRect(0, 0, BOX_WIDTH, BOX_HEIGHT)
+  // 箱の内側
+  if (mode === 'sea') {
+    const seaBoxGradient = ctx.createLinearGradient(0, 0, 0, BOX_HEIGHT)
+    seaBoxGradient.addColorStop(0, SEA_BACKGROUND.WATER_TOP)
+    seaBoxGradient.addColorStop(0.55, SEA_BACKGROUND.WATER_MID)
+    seaBoxGradient.addColorStop(1, SEA_BACKGROUND.WATER_BOTTOM)
+    ctx.fillStyle = seaBoxGradient
+    ctx.fillRect(0, 0, BOX_WIDTH, BOX_HEIGHT)
+  } else {
+    const boxSkyGradient = ctx.createLinearGradient(0, 0, 0, BOX_HEIGHT)
+    boxSkyGradient.addColorStop(0, BACKGROUND.SKY_TOP)
+    boxSkyGradient.addColorStop(1 - BACKGROUND.SKY_BLUE_RATIO, BACKGROUND.SKY_MID)
+    boxSkyGradient.addColorStop(1, BACKGROUND.SKY_BOTTOM)
+    ctx.fillStyle = boxSkyGradient
+    ctx.fillRect(0, 0, BOX_WIDTH, BOX_HEIGHT)
+  }
 
-  // 土の帯（箱の一番下、高さの5%）
-  const soilHeight = BOX_HEIGHT * BACKGROUND.SOIL_HEIGHT_RATIO
-  ctx.fillStyle = BACKGROUND.SOIL_COLOR
-  ctx.fillRect(0, BOX_HEIGHT - soilHeight, BOX_WIDTH, soilHeight)
+  if (mode === 'sea') {
+    // 海版：砂の帯（箱の一番下、高さの5%）。陸版の土の帯と同じ比率で海らしく砂色にする。
+    const sandHeight = BOX_HEIGHT * BACKGROUND.SOIL_HEIGHT_RATIO
+    ctx.fillStyle = '#c9b18a'
+    ctx.fillRect(0, BOX_HEIGHT - sandHeight, BOX_WIDTH, sandHeight)
+    // 地面より下：深い青へのグラデーション（海底）
+    const seaGroundGradient = ctx.createLinearGradient(0, BOX_HEIGHT, 0, h / scale)
+    seaGroundGradient.addColorStop(0, '#0b3a5e')
+    seaGroundGradient.addColorStop(1, '#062238')
+    ctx.fillStyle = seaGroundGradient
+    ctx.fillRect(-offsetX / scale, BOX_HEIGHT, offsetX / scale, (h / scale) - BOX_HEIGHT)
+    ctx.fillRect(0, BOX_HEIGHT, BOX_WIDTH, (h / scale) - BOX_HEIGHT)
+    const rightStart = BOX_WIDTH
+    const rightWidth = (w - offsetX) / scale - rightStart
+    if (rightWidth > 0) {
+      ctx.fillRect(rightStart, BOX_HEIGHT, rightWidth, (h / scale) - BOX_HEIGHT)
+    }
+    // 泡：時間に応じてゆっくり上へ上がる（箱の中と外側いっぱいに）
+    ctx.fillStyle = SEA_BACKGROUND.BUBBLE_COLOR
+    for (let i = 0; i < SEA_BACKGROUND.BUBBLE_COUNT; i++) {
+      const seed = i * 137.5
+      const bx = ((seed * 7.3) % BOX_WIDTH)
+      const speed = 2 + (i % 5) * 0.7
+      const by = BOX_HEIGHT - ((now * speed / 1000 + seed) % (BOX_HEIGHT + 20))
+      const br = 0.5 + (i % 4) * 0.45
+      ctx.beginPath()
+      ctx.arc(bx, by, br, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  } else {
+    // 土の帯（箱の一番下、高さの5%）
+    const soilHeight = BOX_HEIGHT * BACKGROUND.SOIL_HEIGHT_RATIO
+    ctx.fillStyle = BACKGROUND.SOIL_COLOR
+    ctx.fillRect(0, BOX_HEIGHT - soilHeight, BOX_WIDTH, soilHeight)
 
-  // 地面より下：濃い茶色から黒に近い茶色へのグラデーション
-  // 箱の壁より外側（左右）も同じグラデーションで埋める
-  const groundGradient = ctx.createLinearGradient(0, BOX_HEIGHT, 0, h / scale)
-  groundGradient.addColorStop(0, BACKGROUND.GROUND_GRADIENT_TOP)
-  groundGradient.addColorStop(1, BACKGROUND.GROUND_GRADIENT_BOTTOM)
-  ctx.fillStyle = groundGradient
-  // 箱の左端より左側も埋める
-  ctx.fillRect(-offsetX / scale, BOX_HEIGHT, offsetX / scale, (h / scale) - BOX_HEIGHT)
-  // 箱の中を埋める
-  ctx.fillRect(0, BOX_HEIGHT, BOX_WIDTH, (h / scale) - BOX_HEIGHT)
-  // 箱の右端より右側も埋める
-  const rightStart = BOX_WIDTH
-  const rightWidth = (w - offsetX) / scale - rightStart
-  if (rightWidth > 0) {
-    ctx.fillRect(rightStart, BOX_HEIGHT, rightWidth, (h / scale) - BOX_HEIGHT)
+    // 地面より下：濃い茶色から黒に近い茶色へのグラデーション
+    // 箱の壁より外側（左右）も同じグラデーションで埋める
+    const groundGradient = ctx.createLinearGradient(0, BOX_HEIGHT, 0, h / scale)
+    groundGradient.addColorStop(0, BACKGROUND.GROUND_GRADIENT_TOP)
+    groundGradient.addColorStop(1, BACKGROUND.GROUND_GRADIENT_BOTTOM)
+    ctx.fillStyle = groundGradient
+    // 箱の左端より左側も埋める
+    ctx.fillRect(-offsetX / scale, BOX_HEIGHT, offsetX / scale, (h / scale) - BOX_HEIGHT)
+    // 箱の中を埋める
+    ctx.fillRect(0, BOX_HEIGHT, BOX_WIDTH, (h / scale) - BOX_HEIGHT)
+    // 箱の右端より右側も埋める
+    const rightStart = BOX_WIDTH
+    const rightWidth = (w - offsetX) / scale - rightStart
+    if (rightWidth > 0) {
+      ctx.fillRect(rightStart, BOX_HEIGHT, rightWidth, (h / scale) - BOX_HEIGHT)
+    }
   }
 
 // 箱の壁と床
@@ -163,11 +216,17 @@ ctx.stroke()
     const isEating = eatingIndicators.some(ind => ind.predator.body === a.body)
     // ハエの羽ばたき：個体ごとに位相をずらす（Body の id を使って安定した値にする）
     const flapOffset = a.name === 'ハエ' ? (a.body.id * 37) % FLY_FLAP_INTERVAL_MS : 0
-    const { image: img, flapIndex } = getAnimalImage(a.name, a.state.isDigesting, isEating, elapsedMs, a.state.isGolden, flapOffset)
+    // 海版は口を開けた絵（-mouth）に切り替える。アオリイカ・オキアミは口を開けた絵が無いので
+    // 食べる時も通常の絵のまま（getSeaAnimalImage 側で処理）。金色の時は金色の絵のまま。
+    const { image: img, flapIndex } = isSeaSpecies(a.name)
+      ? getSeaAnimalImage(a.name, a.state.isGolden, isEating)
+      : getAnimalImage(a.name, a.state.isDigesting, isEating, elapsedMs, a.state.isGolden, flapOffset)
+    // 海版は種類ごとの表示倍率を調整表から読む（横長の魚が多い）
+    const artScale = isSeaSpecies(a.name) ? seaArtScale(a.name) : ART_DISPLAY_SCALE
     
     if (img) {
       // 絵を表示（物理判定の丸より ART_DISPLAY_SCALE 倍大きく表示、口の向きで回転）
-      const size = a.radius * 2 * ART_DISPLAY_SCALE
+      const size = a.radius * 2 * artScale
       const mouthAngle = a.state.mouthAngle
       const isLeftFacing = a.state.facing.isLeft
       
@@ -197,7 +256,9 @@ ctx.stroke()
       // 金色の絵（golden-{species}-1.png）がある動物は、絵だけを表示して色味を重ねない
       // 2026-12-12 修正：source-atop を使うと四角い範囲まで色が付いて見えるため、
       // 絵の形の部分だけに色味が付くように clip で絵の形に限定する
-      if (a.state.isGolden && a.name !== '金の鷹' && !hasImage(a.name, true)) {
+      // 2026-12-31: 海版の全種は金色の絵（-golden.png）を持つので、色味の重ね対象は陸版の
+      // 絵が無い種だけ（海版は isSeaSpecies を除外して重ねない）
+      if (a.state.isGolden && a.name !== '金の鷹' && !isSeaSpecies(a.name) && !hasImage(a.name, true)) {
         ctx.save()
         // 絵の形にクリップを設定（円形ではなく絵の形に合わせる）
         ctx.beginPath()

@@ -1,4 +1,5 @@
-import { T3, GOLDEN, CHAIN } from '../game/constants'
+import { T3, GOLDEN, CHAIN, SEA_SCORE } from '../game/constants'
+import type { GameMode } from './spawn'
 
 /**
  * 連鎖候補（2026-12-19 追加）。
@@ -158,9 +159,12 @@ export function chainBonus(chain: number): number {
  * @param preyGrowthStage 獲物の育ち段階（1〜3）
  * @returns 基本点（種類ごとの基本点 × 育ち段階）
  */
-export function eatScore(preyTier: number, preyGrowthStage: number): number {
+export function eatScore(preyTier: number, preyGrowthStage: number, mode: GameMode = 'land'): number {
   // タカ（5段階）は食べられる側いないので、ここには来ない前提
-  const base = T3.EAT_SCORE[preyTier - 1] ?? 0
+  // 海版は8種類の基本点表（SEA_SCORE.EAT_SCORE）を読む（2026-12-31 追加）
+  const base = mode === 'sea'
+    ? (SEA_SCORE.EAT_SCORE[preyTier - 1] ?? 0)
+    : (T3.EAT_SCORE[preyTier - 1] ?? 0)
   return base * preyGrowthStage
 }
 
@@ -169,7 +173,11 @@ export function eatScore(preyTier: number, preyGrowthStage: number): number {
  * @param predatorTier 食べる側の種類（1〜5）
  * @returns ボーナス点
  */
-export function growBonus(predatorTier: number): number {
+export function growBonus(predatorTier: number, mode: GameMode = 'land'): number {
+  // 海版は育つボーナス表（SEA_SCORE.GROW_BONUS）を読む（2026-12-31 追加）
+  if (mode === 'sea') {
+    return SEA_SCORE.GROW_BONUS[predatorTier - 1] ?? 0
+  }
   return T3.GROW_BONUS[predatorTier - 1] ?? 0
 }
 
@@ -178,8 +186,8 @@ export function growBonus(predatorTier: number): number {
  * @param predatorTier 食べる側の種類（1〜5）
  * @returns ボーナス点
  */
-export function goldenBonus(predatorTier: number): number {
-  return growBonus(predatorTier) * 2
+export function goldenBonus(predatorTier: number, mode: GameMode = 'land'): number {
+  return growBonus(predatorTier, mode) * 2
 }
 
 /**
@@ -214,6 +222,7 @@ export function recordEat(
   preyId: string,
   predatorDroppedAt: number,
   preyIsGolden = false,
+  mode: GameMode = 'land',
 ): { state: ScoreState; points: number; bonus: number } {
   // 期限切れの候補を除去
   const validCandidates = removeExpiredCandidates(state.chainCandidates, now)
@@ -238,7 +247,8 @@ export function recordEat(
   }
 
   // 基本点。金色の獲物なら2倍（GOLDEN.EATEN_SCORE_MULTIPLIER）
-  const base = eatScore(preyTier, preyGrowthStage) * (preyIsGolden ? GOLDEN.EATEN_SCORE_MULTIPLIER : 1)
+  // 2026-12-31: mode='sea' のときは海版の基本点表（SEA_SCORE）を読む。陸版の点は従来どおり。
+  const base = eatScore(preyTier, preyGrowthStage, mode) * (preyIsGolden ? GOLDEN.EATEN_SCORE_MULTIPLIER : 1)
   const bonus = chainBonus(chain)
   const points = base + bonus
 
@@ -268,8 +278,10 @@ export function recordEat(
 export function recordGrow(
   state: ScoreState,
   predatorTier: number,
+  mode: GameMode = 'land',
 ): { state: ScoreState; bonus: number } {
-  const bonus = growBonus(predatorTier)
+  // 2026-12-31: モード対応。海版は SEA_SCORE.GROW_BONUS を読む。陸版は従来どおり。
+  const bonus = growBonus(predatorTier, mode)
   return {
     state: { ...state, score: state.score + bonus },
     bonus,
@@ -285,8 +297,10 @@ export function recordGrow(
 export function recordGolden(
   state: ScoreState,
   predatorTier: number,
+  mode: GameMode = 'land',
 ): { state: ScoreState; bonus: number } {
-  const bonus = goldenBonus(predatorTier)
+  // 2026-12-31: モード対応。海版は育つボーナスの2倍。陸版は従来どおり。
+  const bonus = goldenBonus(predatorTier, mode)
   return {
     state: { ...state, score: state.score + bonus },
     bonus,

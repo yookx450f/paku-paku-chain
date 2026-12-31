@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Matter from 'matter-js'
 import {
   BOX_WIDTH,
@@ -12,8 +12,9 @@ import {
   CHAIN,
   MILESTONE,
   type SpeciesDef,
+  type SeaSpeciesDef,
 } from '../game/constants'
-import { pickNextSpecies, pickFacing } from '../logic/spawn'
+import { pickNextSpecies, pickFacing, pickNextSpeciesForMode, type GameMode } from '../logic/spawn'
 import {
   clampVelocities,
   createAnimal,
@@ -59,7 +60,7 @@ import {
   loadSoundSetting,
   disposeAudio,
 } from '../game/sound'
-import { loadAllImages, getAnimalImage } from '../game/images'
+import { loadAllImages, getAnimalImage, getSeaAnimalImage, isSeaSpecies } from '../game/images'
 import Ranking from './Ranking.vue'
 import RankingSubmit from './RankingSubmit.vue'
 import type { ChainDisplay } from '../game/render'
@@ -70,16 +71,54 @@ const canvasRef = ref<HTMLCanvasElement | null>(null)
 
 let engine: Matter.Engine | null = null
 let animals: AnimalBody[] = []
-const nextSpecies = ref<SpeciesDef>(pickNextSpecies([], DIFFICULTY_LEVELS[0], Math.random).species)
+/**
+ * モード（2026-12-31 追加）。'land': 陸版（従来どおり）、'sea': 海版（シー）。
+ * 切り替えたらゲームは最初からになる（switchMode → restart）。
+ */
+const gameMode = ref<GameMode>('land')
+
+function pickNext(mode: GameMode) {
+  if (mode === 'sea') {
+    return pickNextSpeciesForMode('sea', [], DIFFICULTY_LEVELS[0], Math.random)
+  }
+  return pickNextSpecies([], DIFFICULTY_LEVELS[0], Math.random)
+}
+
+const nextSpecies = ref<SpeciesDef | SeaSpeciesDef>(pickNext('land').species)
 /** 次の動物の向き（2026-12-12 追加）。右向きと左向きをランダムに決める */
 const nextFacing = ref(pickFacing(Math.random))
+
+/**
+ * モード切り替え（2026-12-31 追加）。
+ * 陸版 ⇔ 海版を切り替えたら、ゲームは最初からになる（restart）。
+ * 陸版の遊び・点数・ランキング・バッジは一切変えない。
+ */
+function switchMode() {
+  gameMode.value = gameMode.value === 'land' ? 'sea' : 'land'
+  // タイトルを切り替える（document.title は index.html の値をベースに上書きする）
+  document.title = gameTitle.value
+  restart()
+}
+
+/** タイトル（2026-12-31 追加）。海版は「ぱくぱくチェーン・シー」 */
+const gameTitle = computed(() =>
+  gameMode.value === 'sea' ? 'ぱくぱくチェーン・シー' : 'ぱくぱくチェーン',
+)
+
+/** ゲームタイトルを document.title に反映する（2026-12-31 追加） */
+watch(gameTitle, (title) => {
+  document.title = title
+})
 
 /** Next表示用の画像src（getAnimalImageの戻り値から.imageを取り出す） */
 const nextImageSrc = computed(() => {
   // 絵の読み込み完了を待つ
   if (!imagesLoaded.value) return null
   const elapsedMs = performance.now() - gameStartTime
-  const result = getAnimalImage(nextSpecies.value.name, false, false, elapsedMs)
+  // 海版は海版の絵（normal）を表示（2026-12-31 追加）
+  const result = isSeaSpecies(nextSpecies.value.name)
+    ? getSeaAnimalImage(nextSpecies.value.name, false, false)
+    : getAnimalImage(nextSpecies.value.name, false, false, elapsedMs)
   return result.image?.src ?? null
 })
 let guideX: number | null = null
@@ -307,8 +346,10 @@ function drop() {
   if (isGameOver.value) return
   
   // 向きを決めて動物の状態を作成（2026-12-12 追加）
-  const state = createAnimalState(nextSpecies.value, now, nextFacing.value)
-  const a = createAnimal(guideX, calculateRadius(nextSpecies.value, 1), nextSpecies.value.color, nextSpecies.value.name, state)
+  // 海版は SeaSpeciesDef（rate の代わりに ratePercent）なので、陆版の型に合わせて渡す
+  const speciesAsLand = { tier: nextSpecies.value.tier, name: nextSpecies.value.name, radius: nextSpecies.value.radius, rate: 0, color: nextSpecies.value.color }
+  const state = createAnimalState(speciesAsLand, now, nextFacing.value)
+  const a = createAnimal(guideX, calculateRadius(speciesAsLand, 1), nextSpecies.value.color, nextSpecies.value.name, state)
   animals.push(a)
   Matter.Composite.add(engine!.world, a.body)
   cooldownUntil = now + DROP_COOLDOWN_SEC * 1000
@@ -337,8 +378,11 @@ function drop() {
   }
   
   // 次の動物を決める（救済ルールを適用。金色の動物は「食べる側」に数えない）
+  // 2026-12-31: モード対応。海版は8種類の表で抽選・救済する。
   const entries = animals.map((a) => ({ tier: a.state.species.tier, isGolden: a.state.isGolden }))
-  const result = pickNextSpecies(entries, currentDifficulty.value, Math.random)
+  const result = gameMode.value === 'sea'
+    ? pickNextSpeciesForMode('sea', entries, currentDifficulty.value, Math.random)
+    : pickNextSpecies(entries, currentDifficulty.value, Math.random)
   nextSpecies.value = result.species
   // 次の動物の向きもランダムに決める（2026-12-12 追加）
   nextFacing.value = pickFacing(Math.random)
@@ -378,7 +422,7 @@ function restart() {
   currentDifficulty.value = DIFFICULTY_LEVELS[0]
   showLevelUp.value = false
   levelUpMessage.value = ''
-  nextSpecies.value = pickNextSpecies([], DIFFICULTY_LEVELS[0], Math.random).species
+  nextSpecies.value = pickNext(gameMode.value).species
   // 向きもリセット（2026-12-12 追加）
   nextFacing.value = pickFacing(Math.random)
   engine = createWorld().engine
@@ -675,8 +719,9 @@ function loop(time: number) {
       goldenCount.value += 1
       
       // 連鎖判定（recordEat を呼ぶ）。金色の獲物でも通常と同じ流れで点数・連鎖を計算する
+      // 2026-12-31: mode を渡す（海版は海版の点数表を読む）。
       const prevScore = scoreState.value.score
-      const eatResult = recordEat(scoreState.value, prey.state.species.tier, prey.state.growthStage, now, predator.state.id, prey.state.id, predator.state.droppedAt, prey.state.isGolden)
+      const eatResult = recordEat(scoreState.value, prey.state.species.tier, prey.state.growthStage, now, predator.state.id, prey.state.id, predator.state.droppedAt, prey.state.isGolden, gameMode.value)
       scoreState.value = eatResult.state
       
       // 連鎖表示と音（2026-12-19 追加）：2連鎖以上で「○連鎖！」とボーナス点を表示、連鎖音が鳴る
@@ -692,7 +737,7 @@ function loop(time: number) {
       }
       
       // ボーナス点数（巣立ちボーナスと同じ）
-      const goldenResult = recordGolden(scoreState.value, predator.state.species.tier)
+      const goldenResult = recordGolden(scoreState.value, predator.state.species.tier, gameMode.value)
       scoreState.value = goldenResult.state
       // 「金色！」の表示（星エフェクトの scoreLabel を流用）
       starEffects.push({
@@ -710,11 +755,14 @@ function loop(time: number) {
       // 効果音：金色になる
       playGolden()
       // 節目表示の判定（2026-12-24 追加）：10,000点ごとの節目を初めて超えたか
-      const milestoneResult = checkMilestone(milestoneState.value, prevScore, scoreState.value.score)
-      milestoneState.value = milestoneResult.state
-      if (milestoneResult.milestone !== null) {
-        milestoneDisplay.value = { milestone: milestoneResult.milestone, startTime: now }
-        playMilestone()
+      // 2026-12-31: バッジは陸版だけ。海版は節目判定を進めない。
+      if (gameMode.value === 'land') {
+        const milestoneResult = checkMilestone(milestoneState.value, prevScore, scoreState.value.score)
+        milestoneState.value = milestoneResult.state
+        if (milestoneResult.milestone !== null) {
+          milestoneDisplay.value = { milestone: milestoneResult.milestone, startTime: now }
+          playMilestone()
+        }
       }
       devLog(
         `[金色] ${predator.name} が最大段階で食べ物を食べて金色になりました（ボーナス${goldenResult.bonus}点）`,
@@ -746,8 +794,8 @@ function loop(time: number) {
       if (predator.state.growthStage !== oldGrowthStage) {
         const newRadius = calculateRadius(predator.state.species, predator.state.growthStage)
         applyGrowth(predator, newRadius)
-        // 育ちボーナス
-        const growResult = recordGrow(scoreState.value, predator.state.species.tier)
+        // 育ちボーナス（2026-12-31: mode を渡す。海版は海版の育つボーナス表を読む）
+        const growResult = recordGrow(scoreState.value, predator.state.species.tier, gameMode.value)
         scoreState.value = growResult.state
         // 効果音：育つ
         playGrow()
@@ -757,7 +805,7 @@ function loop(time: number) {
       }
       // 食べた点数（連鎖含む）。金色の動物が食われた場合は2倍（recordEat 内で計算し合計へ加える）
       const prevScore = scoreState.value.score
-      const eatResult = recordEat(scoreState.value, prey.state.species.tier, prey.state.growthStage, now, predator.state.id, prey.state.id, predator.state.droppedAt, prey.state.isGolden)
+      const eatResult = recordEat(scoreState.value, prey.state.species.tier, prey.state.growthStage, now, predator.state.id, prey.state.id, predator.state.droppedAt, prey.state.isGolden, gameMode.value)
       scoreState.value = eatResult.state
       // 連鎖表示と音（2026-12-19 追加）：2連鎖以上で「○連鎖！」とボーナス点を表示、連鎖音が鳴る
       if (eatResult.bonus > 0) {
@@ -771,11 +819,14 @@ function loop(time: number) {
         playChain(scoreState.value.chain)
       }
       // 節目表示の判定（2026-12-24 追加）：10,000点ごとの節目を初めて超えたか
-      const milestoneResult = checkMilestone(milestoneState.value, prevScore, scoreState.value.score)
-      milestoneState.value = milestoneResult.state
-      if (milestoneResult.milestone !== null) {
-        milestoneDisplay.value = { milestone: milestoneResult.milestone, startTime: now }
-        playMilestone()
+      // 2026-12-31: バッジは陸版だけ。海版は節目判定を進めない。
+      if (gameMode.value === 'land') {
+        const milestoneResult = checkMilestone(milestoneState.value, prevScore, scoreState.value.score)
+        milestoneState.value = milestoneResult.state
+        if (milestoneResult.milestone !== null) {
+          milestoneDisplay.value = { milestone: milestoneResult.milestone, startTime: now }
+          playMilestone()
+        }
       }
       // 開発用コンソール記録（2026-12-19 追加）：連鎖候補と連鎖成立を記録
       if (isDev) {
@@ -870,7 +921,7 @@ function loop(time: number) {
       ctx,
       animals,
       guideX,
-      calculateRadius(nextSpecies.value, 1),
+      calculateRadius({ tier: nextSpecies.value.tier, name: nextSpecies.value.name, radius: nextSpecies.value.radius, rate: 0, color: nextSpecies.value.color }, 1),
       nextSpecies.value.color,
       nextSpecies.value.name,
       scale,
@@ -883,6 +934,7 @@ function loop(time: number) {
       elapsedMs,
       nextFacing.value,
       chainDisplay.value,
+      gameMode.value,
     )
   }
 }
@@ -965,6 +1017,14 @@ onBeforeUnmount(() => {
           <span class="difficulty-label">Lv</span>
           <span class="difficulty-value">{{ currentDifficulty.level }}</span>
         </div>
+        <button
+          class="mode-toggle"
+          type="button"
+          :class="{ 'mode-toggle-sea': gameMode === 'sea' }"
+          @click="switchMode"
+        >
+          {{ gameMode === 'land' ? '🌊 シー' : '🏞️ リランド' }}
+        </button>
         <button class="restart" type="button" @click="restart">リスタート</button>
         <button class="ranking-btn" type="button" @click="showRankingList">ランキング</button>
         <button class="sound-toggle" type="button" @click="toggleSound">
@@ -995,8 +1055,9 @@ onBeforeUnmount(() => {
     <div v-if="isGameOver && !showRankingResult" class="game-over">
       <div class="game-over-text">おしまい</div>
       <div class="game-over-score">点数: {{ scoreState.score }}</div>
+      <!-- 2026-12-31: 海版はランキング登録しない（陸版ランキングには載せない） -->
       <button
-        v-if="!rankingSubmitted"
+        v-if="!rankingSubmitted && gameMode === 'land'"
         class="game-over-ranking"
         type="button"
         :disabled="!gameOverButtonsReady"
@@ -1010,7 +1071,7 @@ onBeforeUnmount(() => {
         :disabled="!gameOverButtonsReady"
         @click="restart"
       >
-        {{ rankingSubmitted ? 'もう一度あそぶ' : '登録せずにもう一度あそぶ' }}
+        {{ rankingSubmitted ? 'もう一度あそぶ' : (gameMode === 'sea' ? 'もう一度あそぶ' : '登録せずにもう一度あそぶ') }}
       </button>
     </div>
     <div v-if="showRankingResult" class="ranking-result">
@@ -1254,6 +1315,30 @@ onBeforeUnmount(() => {
   font-size: 14px;
   cursor: pointer;
   white-space: nowrap;
+}
+
+/* モード切り替えボタン（2026-12-31 追加）。海版のときは海らしい青色にする */
+.mode-toggle {
+  background: #3d4a63;
+  color: #e0e6ef;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mode-toggle-sea {
+  background: #0b3a5e;
+}
+
+@media (max-width: 768px) {
+  .mode-toggle {
+    padding: 6px 10px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
 }
 
 .sound-toggle {
