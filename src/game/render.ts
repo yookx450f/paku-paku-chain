@@ -353,11 +353,15 @@ ctx.stroke()
     ctx.setLineDash([])
 
     // 落とす予定の動物の位置（上端に半透明で表示）
-    const { image: guideImg } = getAnimalImage(guideSpeciesName, false, false, elapsedMs)
+    // 2026-12-31: 海版は海版の絵（getSeaAnimalImage）を表示する
+    const guideImg = isSeaSpecies(guideSpeciesName)
+      ? getSeaAnimalImage(guideSpeciesName, false, false).image
+      : getAnimalImage(guideSpeciesName, false, false, elapsedMs).image
     if (guideImg) {
       // 絵を表示（落とす前の向きも反映、2026-12-12 追加）
-      // 盤面の動物と同じ ART_DISPLAY_SCALE を適用
-      const size = guideRadius * 2 * ART_DISPLAY_SCALE
+      // 盤面の動物と同じ表示倍率を適用（海版は seaArtScale）
+      const artScale = isSeaSpecies(guideSpeciesName) ? seaArtScale(guideSpeciesName) : ART_DISPLAY_SCALE
+      const size = guideRadius * 2 * artScale
       const halfSize = size / 2
       ctx.save()
       ctx.globalAlpha = 0.6
