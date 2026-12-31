@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { submitScore } from '../api/ranking'
-import { MAX_NAME_LENGTH } from '../logic/ranking'
+import { MAX_NAME_LENGTH, type RankingMode } from '../logic/ranking'
 
 const props = defineProps<{
   score: number
   goldenCount: number
   level: number
+  /** 登録するモード（land / sea）。指定なしは陸版（2026-12-31 追加） */
+  mode?: RankingMode
 }>()
 
 const emit = defineEmits<{
@@ -39,6 +41,8 @@ async function handleSubmit() {
     score: props.score,
     goldenCount: props.goldenCount,
     level: props.level,
+    // 登録先は遊んでいるモードのランキング（2026-12-31 追加）
+    mode: props.mode ?? 'land',
   })
 
   submitting.value = false

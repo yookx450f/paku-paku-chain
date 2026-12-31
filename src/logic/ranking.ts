@@ -1,7 +1,31 @@
 /**
  * ランキングのロジック（純粋関数）。
  * 得点の登録と一覧の取得を扱う。
+ *
+ * ランキングはホスト名 × モード（陸／海）で分かれる（2026-12-31 追加）。
+ * ホスト名の分離はサーバー側（host-routing.ts）が担当し、
+ * このファイルの mode は「陆land / sea」の記録の分離を担う。
+ * mode が無い既存記録はすべて陸版（land）として扱う。
+ * 既存記録を書き換えたり消したりはしない。
  */
+
+/**
+ * モード（陸／海）。spawn.ts の GameMode と同じ値。
+ * logic/ranking.ts は game/ に依存したくないため、 ここで独立して定義する。
+ */
+export type RankingMode = 'land' | 'sea'
+
+/** モードの既定値（指定なしは陸版として扱う） */
+export const DEFAULT_RANKING_MODE: RankingMode = 'land'
+
+/**
+ * 記録のモードを決める。mode が未指定・不明な値なら陸版（land）として扱う。
+ * @param mode 記録のモード（未指定もあり）
+ * @returns 'land' または 'sea'
+ */
+export function resolveRankingMode(mode: RankingMode | undefined): RankingMode {
+  return mode === 'sea' ? 'sea' : DEFAULT_RANKING_MODE
+}
 
 /**
  * ランキングの記録1件。
@@ -17,6 +41,11 @@ export interface RankingEntry {
   level: number
   /** 登録日時（ISO 8601） */
   timestamp: string
+  /**
+   * モード（2026-12-31 追加）。'land'（陸版）または 'sea'（海版）。
+   * 古い形式（この項目がない）の記録は陸版として扱う。
+   */
+  mode?: RankingMode
 }
 
 /**
@@ -27,6 +56,10 @@ export interface RankingSubmitRequest {
   score: number
   goldenCount: number
   level: number
+  /**
+   * モード（2026-12-31 追加）。指定なしは陸版（land）として扱う。
+   */
+  mode?: RankingMode
 }
 
 /**
@@ -111,9 +144,11 @@ export function submitRankingEntry(
 
   // 名前の正規化
   const name = normalizeName(request.name)
+  // モード（未指定は陸版）。同じ名前の記録でも、モードが違えば別記録として扱う（2026-12-31 追加）
+  const mode = resolveRankingMode(request.mode)
 
-  // 同じ名前の既存記録を探す
-  const existingIndex = entries.findIndex((e) => e.name === name)
+  // 同じ名前で同じモードの既存記録を探す（2026-12-31 追加）
+  const existingIndex = entries.findIndex((e) => e.name === name && resolveRankingMode(e.mode) === mode)
 
   // 同じ名前の既存記録がある場合
   if (existingIndex !== -1) {
@@ -128,10 +163,11 @@ export function submitRankingEntry(
         goldenCount: request.goldenCount,
         level: request.level,
         timestamp: new Date().toISOString(),
+        mode,
       }
 
-      // 同じ名前の記録を削除し、新しい記録を追加
-      const newEntries = entries.filter((e) => e.name !== name)
+      // 同じ名前・同じモードの記録を削除し、新しい記録を追加（他モードの記録は残す）
+      const newEntries = entries.filter((e) => !(e.name === name && resolveRankingMode(e.mode) === mode))
       newEntries.push(entry)
 
       return {
@@ -158,6 +194,7 @@ export function submitRankingEntry(
     goldenCount: request.goldenCount,
     level: request.level,
     timestamp: new Date().toISOString(),
+    mode,
   }
 
   // 一覧に追加して、得点の高い順にソート
@@ -191,6 +228,20 @@ export function getRankingList(entries: RankingEntry[]): RankingEntry[] {
   return Array.from(nameMap.values())
     .sort((a, b) => b.score - a.score)
     .slice(0, 20)
+}
+
+/**
+ * 指定モードの記録だけを取り出す（2026-12-31 追加）。
+ * mode の項目がない既存記録は陸版（land）として扱う。
+ * @param entries 記録一覧（全モード混在可有）
+ * @param mode 取り出すモード（未指定は陸版）
+ * @returns 指定モードの記録だけ（mode の項目を保証した形）
+ */
+export function filterEntriesByMode(entries: RankingEntry[], mode: RankingMode | undefined): RankingEntry[] {
+  const target = resolveRankingMode(mode)
+  return entries
+    .filter((e) => resolveRankingMode(e.mode) === target)
+    .map((e) => ({ ...e, mode: target }))
 }
 
 /**

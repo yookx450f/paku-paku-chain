@@ -1057,7 +1057,7 @@ onBeforeUnmount(() => {
       <div class="game-over-score">点数: {{ scoreState.score }}</div>
       <!-- 2026-12-31: 海版はランキング登録しない（陸版ランキングには載せない） -->
       <button
-        v-if="!rankingSubmitted && gameMode === 'land'"
+        v-if="!rankingSubmitted"
         class="game-over-ranking"
         type="button"
         :disabled="!gameOverButtonsReady"
@@ -1071,7 +1071,7 @@ onBeforeUnmount(() => {
         :disabled="!gameOverButtonsReady"
         @click="restart"
       >
-        {{ rankingSubmitted ? 'もう一度あそぶ' : (gameMode === 'sea' ? 'もう一度あそぶ' : '登録せずにもう一度あそぶ') }}
+        {{ rankingSubmitted ? 'もう一度あそぶ' : '登録せずにもう一度あそぶ' }}
       </button>
     </div>
     <div v-if="showRankingResult" class="ranking-result">
@@ -1105,12 +1105,13 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </div>
-    <Ranking v-if="showRanking" @close="hideRankingList" />
+    <Ranking v-if="showRanking" :mode="gameMode" @close="hideRankingList" />
     <RankingSubmit
       v-if="showRankingSubmit"
       :score="scoreState.score"
       :goldenCount="goldenCount"
       :level="currentDifficulty.level"
+      :mode="gameMode"
       @close="hideRankingSubmitDialog"
       @submitted="onRankingSubmitted"
       @not-updated="onRankingNotUpdated"

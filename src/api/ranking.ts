@@ -3,7 +3,7 @@
  * サーバーとの通信を扱う。
  */
 
-import type { RankingSubmitRequest, RankingSubmitResponse, RankingListResponse } from '../logic/ranking'
+import type { RankingSubmitRequest, RankingSubmitResponse, RankingListResponse, RankingMode } from '../logic/ranking'
 
 const API_BASE = '/api/ranking'
 
@@ -41,11 +41,13 @@ export async function submitScore(request: RankingSubmitRequest): Promise<Rankin
 
 /**
  * ランキング一覧を取得する。
+ * @param mode 表示するモード（land / sea）。指定なしは陸版（2026-12-31 追加）
  * @returns 一覧データ
  */
-export async function fetchRankingList(): Promise<RankingListResponse> {
+export async function fetchRankingList(mode: RankingMode = 'land'): Promise<RankingListResponse> {
   try {
-    const response = await fetch(`${API_BASE}/list`)
+    const params = new URLSearchParams({ mode })
+    const response = await fetch(`${API_BASE}/list?${params.toString()}`)
 
     if (!response.ok) {
       return {

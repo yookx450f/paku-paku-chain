@@ -1,15 +1,26 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { fetchRankingList } from '../api/ranking'
-import type { RankingEntry } from '../logic/ranking'
+import type { RankingEntry, RankingMode } from '../logic/ranking'
+
+const props = defineProps<{
+  /** 表示するモード（land / sea）。指定なしは陸版（2026-12-31 追加） */
+  mode?: RankingMode
+}>()
 
 const entries = ref<RankingEntry[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 
-onMounted(async () => {
+/** 現在のモードの表示名（2026-12-31 追加） */
+const currentMode = ref<RankingMode>(props.mode ?? 'land')
+const title = computed(() => (currentMode.value === 'sea' ? 'ランキング（シー）' : 'ランキング'))
+
+async function load() {
+  loading.value = true
+  error.value = null
   try {
-    const response = await fetchRankingList()
+    const response = await fetchRankingList(currentMode.value)
     entries.value = response.entries
   } catch (err) {
     error.value = 'ランキングの取得に失敗しました'
@@ -17,13 +28,24 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
+}
+
+onMounted(load)
+
+// モードを切り替えたら、そのモードのランキングを読み直す（2026-12-31 追加）
+watch(
+  () => props.mode,
+  (mode) => {
+    currentMode.value = mode ?? 'land'
+    load()
+  },
+)
 </script>
 
 <template>
   <div class="ranking">
     <div class="ranking-header">
-      <h2>ランキング</h2>
+      <h2>{{ title }}</h2>
       <button class="close-btn" type="button" @click="$emit('close')">×</button>
     </div>
 

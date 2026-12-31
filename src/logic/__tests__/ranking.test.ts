@@ -4,6 +4,8 @@ import {
   isValidScore,
   submitRankingEntry,
   getRankingList,
+  filterEntriesByMode,
+  resolveRankingMode,
   MAX_NAME_LENGTH,
   MAX_SCORE,
   DEFAULT_NAME,
@@ -225,5 +227,102 @@ describe('ランキング：一覧の取得', () => {
     // 同点の場合、timestamp の順にはソートしない（得点のみのソート）
     // このテストは仕様に応じて調整が必要
     expect(list).toHaveLength(2)
+  })
+})
+
+describe('ランキング：モード（陸／海）の分離（2026-12-31 追加）', () => {
+  it('mode の未指定・不明な値は陸版（land）として扱う', () => {
+    expect(resolveRankingMode(undefined)).toBe('land')
+    expect(resolveRankingMode('sea')).toBe('sea')
+  })
+
+  it('mode 指定なしの登録は陸版として記録される（古い形式のまま動く）', () => {
+    const result = submitRankingEntry([], {
+      name: 'たろう',
+      score: 1000,
+      goldenCount: 1,
+      level: 2,
+    })
+    expect(result.success).toBe(true)
+    expect(result.entries[0].mode).toBe('land')
+  })
+
+  it('海版の登録は mode: sea で記録される', () => {
+    const result = submitRankingEntry([], {
+      name: 'たろう',
+      score: 1000,
+      goldenCount: 1,
+      level: 2,
+      mode: 'sea',
+    })
+    expect(result.success).toBe(true)
+    expect(result.entries[0].mode).toBe('sea')
+  })
+
+  it('陸版の得点は海版の記録を置き換えない（別名・別モードとして登録される）', () => {
+    // 海版にたろうの記録がある混在リストから Sea だけを取り出す
+    const seaEntries = filterEntriesByMode(
+      [
+        { name: 'たろう', score: 1000, goldenCount: 1, level: 2, timestamp: '2026-12-31T00:00:00Z', mode: 'sea' },
+      ],
+      'sea',
+    )
+    // 同じ名前でも陸版の得点は陸版の記録として別に登録される
+    const result = submitRankingEntry(seaEntries, {
+      name: 'たろう',
+      score: 2000,
+      goldenCount: 2,
+      level: 3,
+      mode: 'land',
+    })
+    expect(result.success).toBe(true)
+    expect(result.entries.find((e) => e.name === 'たろう')?.mode).toBe('land')
+    // 海版リストに陸版の記録が混ざらない（陸版の記録だけが seaEntries に加わる）
+    const landFiltered = filterEntriesByMode(result.entries, 'land')
+    expect(landFiltered).toHaveLength(1)
+    expect(landFiltered[0].score).toBe(2000)
+  })
+
+  it('同じ名前でも陸版と海版は別々に最高得点を更新する', () => {
+    let entries: RankingEntry[] = []
+    // 陸版に登録
+    entries = submitRankingEntry(entries, { name: 'たろう', score: 1000, goldenCount: 1, level: 2, mode: 'land' }).entries
+    // 海版にも同じ名前がいても、別記録として登録される
+    entries = submitRankingEntry(entries, { name: 'たろう', score: 800, goldenCount: 1, level: 2, mode: 'sea' }).entries
+    expect(entries).toHaveLength(2)
+
+    // 陸版の自己ベスト更新は陸版の記録だけ置き換える
+    const result = submitRankingEntry(entries, { name: 'たろう', score: 1500, goldenCount: 2, level: 3, mode: 'land' })
+    expect(result.updated).toBe(true)
+    const land = result.entries.filter((e) => e.mode === 'land')
+    const sea = result.entries.filter((e) => e.mode === 'sea')
+    expect(land).toHaveLength(1)
+    expect(land[0].score).toBe(1500)
+    expect(sea).toHaveLength(1)
+    expect(sea[0].score).toBe(800)
+  })
+
+  it('filterEntriesByMode は mode のない既存記録を陸版として扱う', () => {
+    const entries: RankingEntry[] = [
+      { name: '既存陆', score: 1000, goldenCount: 1, level: 2, timestamp: '2026-12-13T00:00:00Z' },
+      { name: '既存海', score: 800, goldenCount: 1, level: 2, timestamp: '2026-12-31T00:00:00Z', mode: 'sea' },
+    ]
+    const land = filterEntriesByMode(entries, 'land')
+    const sea = filterEntriesByMode(entries, 'sea')
+    expect(land).toHaveLength(1)
+    expect(land[0].name).toBe('既存陆')
+    expect(land[0].mode).toBe('land')
+    expect(sea).toHaveLength(1)
+    expect(sea[0].name).toBe('既存海')
+  })
+
+  it('filterEntriesByMode の mode 未指定は陸版として扱う', () => {
+    const entries: RankingEntry[] = [
+      { name: '陸', score: 100, goldenCount: 1, level: 1, timestamp: '2026-12-13T00:00:00Z' },
+      { name: '海', score: 200, goldenCount: 1, level: 1, timestamp: '2026-12-31T00:00:00Z', mode: 'sea' },
+    ]
+    const list = filterEntriesByMode(entries, undefined)
+    expect(list).toHaveLength(1)
+    expect(list[0].name).toBe('陸')
   })
 })

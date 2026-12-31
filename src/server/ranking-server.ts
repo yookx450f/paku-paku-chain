@@ -15,7 +15,7 @@
 import express from 'express'
 import fs from 'fs'
 import path from 'path'
-import { submitRankingEntry, getRankingList, type RankingEntry, type RankingSubmitRequest } from './logic/ranking.js'
+import { submitRankingEntry, getRankingList, filterEntriesByMode, type RankingEntry, type RankingSubmitRequest } from './logic/ranking.js'
 import { resolveBoard, FAMILY_BOARD, PUBLIC_BOARD } from './host-routing.js'
 
 const app = express()
@@ -114,6 +114,8 @@ app.post('/api/ranking/submit', (req, res) => {
   
   const request: RankingSubmitRequest = req.body
   
+  // 保存されている記録は全モード混在可有。同じモードの記録だけをまとめて登録する
+  // （2026-12-31 追加：mode 指定なしは陸版として扱う）
   const entries = loadEntries(dataFile)
   const result = submitRankingEntry(entries, request)
   
@@ -138,7 +140,10 @@ app.get('/api/ranking/list', (req, res) => {
     return
   }
 
-  const entries = loadEntries(dataFile)
+  // mode クエリ（land / sea）で絞り込む。指定なしは陸版（2026-12-31 追加）
+  const modeParam = req.query.mode
+  const mode = typeof modeParam === 'string' ? (modeParam === 'sea' ? 'sea' : 'land') : 'land'
+  const entries = filterEntriesByMode(loadEntries(dataFile), mode)
   const list = getRankingList(entries)
   res.json({ entries: list })
 })
