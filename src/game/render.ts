@@ -111,9 +111,9 @@ export function render(
   }
 
   if (mode === 'sea') {
-    // 海版：砂の帯（箱の一番下、高さの5%）。陸版の土の帯と同じ比率で海らしく砂色にする。
-    const sandHeight = BOX_HEIGHT * BACKGROUND.SOIL_HEIGHT_RATIO
-    ctx.fillStyle = '#c9b18a'
+    // 海版：砂地の帯（箱の一番下、高さの5%）。陸版の土の帯と同じ比率で、土色ではなく砂色にする。
+    const sandHeight = BOX_HEIGHT * SEA_BACKGROUND.SAND_HEIGHT_RATIO
+    ctx.fillStyle = SEA_BACKGROUND.SAND_COLOR
     ctx.fillRect(0, BOX_HEIGHT - sandHeight, BOX_WIDTH, sandHeight)
     // 地面より下：深い青へのグラデーション（海底）
     const seaGroundGradient = ctx.createLinearGradient(0, BOX_HEIGHT, 0, h / scale)
@@ -127,6 +127,10 @@ export function render(
     if (rightWidth > 0) {
       ctx.fillRect(rightStart, BOX_HEIGHT, rightWidth, (h / scale) - BOX_HEIGHT)
     }
+    // 海草：海底（砂地の帯の上端）から生える背景の飾り。
+    // 位置と高さは定数（SEA_BACKGROUND.SEAWEED_*）で固定なので、ランダムでも毎フレームも同じ場所。
+    // 生き物より先に描くので、常に生き物の後ろにあり、半透明の緑で絵が見にくくならない。
+    drawSeaWeed(ctx, now)
     // 泡：時間に応じてゆっくり上へ上がる（箱の中と外側いっぱいに）
     ctx.fillStyle = SEA_BACKGROUND.BUBBLE_COLOR
     for (let i = 0; i < SEA_BACKGROUND.BUBBLE_COUNT; i++) {
@@ -176,7 +180,9 @@ ctx.lineTo(BOX_WIDTH, BOX_HEIGHT)
 ctx.stroke()
 
 // 床
-ctx.strokeStyle = '#4a2c17'
+// 陸版は土と同じ茶色。海版は砂色の帯の下に茶色の線が残らないよう、
+// 濃い砂色にする（2027-01-01 修正）。
+ctx.strokeStyle = mode === 'sea' ? SEA_BACKGROUND.FLOOR_LINE_COLOR : '#4a2c17'
 ctx.beginPath()
 ctx.moveTo(0, BOX_HEIGHT)
 ctx.lineTo(BOX_WIDTH, BOX_HEIGHT)
@@ -382,6 +388,59 @@ ctx.stroke()
       ctx.globalAlpha = 0.6
       ctx.fill()
       ctx.globalAlpha = 1
+    }
+  }
+
+  ctx.restore()
+}
+
+/**
+ * 海版の海草を描く（2027-01-01 追加、背景の飾り）。
+ *
+ * 海底（砂地の帯の上端）から生える。位置・高さ・葉の数は SEA_BACKGROUND の定数で固定で、
+ * 毎回同じ場所に生える（ランダムで毎フレーム変わらない）。左右の端と数か所に分けて生やし、
+ * 盤面全体は埋めない。半透明の緑なので、生き物の絵より後ろに描けば絵が見にくくならない。
+ *
+ * 揺れ：泡と同じくらいの控えめな速度で、根を固定軸にゆっくり傾ける。
+ *
+ * @param ctx キャンバス（箱の中へ translate / scale 済み）
+ * @param now 現在の時刻（ms、performance.now() ベース）
+ */
+function drawSeaWeed(ctx: CanvasRenderingContext2D, now: number) {
+  const baseY = BOX_HEIGHT // 砂地の帯の上端（海底）
+  const leaves = SEA_BACKGROUND.SEAWEED_LEAVES.length
+
+  ctx.save()
+  ctx.strokeStyle = SEA_BACKGROUND.SEAWEED_COLOR
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+
+  for (let i = 0; i < leaves; i++) {
+    const x = BOX_WIDTH * SEA_BACKGROUND.SEAWEED_X_RATIOS[i]
+    const height = BOX_HEIGHT * SEA_BACKGROUND.SEAWEED_HEIGHT_RATIOS[i]
+    const leafCount = SEA_BACKGROUND.SEAWEED_LEAVES[i]
+    // 根の太さ：大きい海草ほど太い
+    ctx.lineWidth = 0.9 + height * 0.02
+
+    for (let j = 0; j < leafCount; j++) {
+      // 葉ごとの固定のずれ（位置と高さは固定のまま、揺れの位相だけずらす）
+      const phase = i * 1.7 + j * 0.9
+      // 泡と同じくらいの控えめな揺れ（振幅は高さの約8%）
+      const sway = Math.sin(now / 2200 + phase) * height * 0.08
+      // 葉は根まわりから束になって広がる（左右にずらす）
+      const spread = (j - (leafCount - 1) / 2) * (height * 0.12)
+      const leafX = x + spread
+
+      ctx.beginPath()
+      ctx.moveTo(leafX, baseY)
+      // 真ん中を通る制御点で、根から上へゆっくり湾曲させる
+      ctx.quadraticCurveTo(
+        leafX + spread * 0.6 + sway * 0.5,
+        baseY - height * 0.55,
+        leafX + spread + sway,
+        baseY - height,
+      )
+      ctx.stroke()
     }
   }
 
