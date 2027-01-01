@@ -26,6 +26,20 @@ const IMAGE_PATHS: Record<string, string[]> = {
  * ファイル名は {species}-normal.png / {species}-golden.png / {species}-mouth.png。
  * 口を開けた絵（mouth）が無い種類は配列に含めない（食べる時も通常の絵のまま）。
  */
+/**
+ * 海版の海草の絵（2027-01-01 追加）。
+ * 画伯が描いたわかめ・こんぶ・ひじきの絵をそのまま使う。
+ * 色や形は変えない（表示サイズと左右反転のみ可）。
+ */
+const SEAWEED_IMAGE_PATHS: Record<string, string> = {
+  wakame: '/animals-sea/seaweed-wakame.png',
+  konbu: '/animals-sea/seaweed-konbu.png',
+  hijiki: '/animals-sea/seaweed-hijiki.png',
+}
+
+/** 海草の絵の種類キー一覧（配置生成時に使う） */
+export const SEAWEED_KEYS = Object.keys(SEAWEED_IMAGE_PATHS) as string[]
+
 const SEA_IMAGE_PATHS: Record<string, string[]> = {
   okiami: ['/animals-sea/okiami-normal.png'],
   iwashi: ['/animals-sea/iwashi-normal.png', '/animals-sea/iwashi-mouth.png', '/animals-sea/iwashi-golden.png'],
@@ -141,6 +155,16 @@ export async function loadAllImages(): Promise<boolean> {
     loadedImages.set(`sea-${key}`, images)
   }
 
+  // 海版の海草の絵も読み込む（2027-01-01 追加）。sea-weed-{key} の名前で保持する。
+  for (const [key, path] of Object.entries(SEAWEED_IMAGE_PATHS)) {
+    const images: HTMLImageElement[] = []
+    const img = await loadImage(path)
+    if (img) {
+      images.push(img)
+    }
+    loadedImages.set(`sea-weed-${key}`, images)
+  }
+
   // すべての読み込み試行が完了したか
   return loadedImages.size > 0
 }
@@ -193,6 +217,16 @@ export function getSeaAnimalImage(
 /** 海版の種かどうか */
 export function isSeaSpecies(speciesName: string): boolean {
   return speciesName in SEA_NAME_MAP
+}
+
+/**
+ * 海版の海草の絵を1枚取得する（2027-01-01 追加）。
+ * @param key 海草の種類キー（'wakame' | 'konbu' | 'hijiki'）
+ * @returns 読み込まれた絵。読み込めていない場合は null
+ */
+export function getSeaWeedImage(key: string): HTMLImageElement | null {
+  const images = loadedImages.get(`sea-weed-${key}`)
+  return images && images.length > 0 ? images[0] : null
 }
 
 /** 海版の種の表示倍率を返す（絵の表示倍率の調整表から読む） */

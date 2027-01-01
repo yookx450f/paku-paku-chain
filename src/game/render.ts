@@ -1,7 +1,9 @@
 import type Matter from 'matter-js'
 import { BOX_WIDTH, BOX_HEIGHT, LIMIT_LINE_FROM_BOTTOM_RATIO, BACKGROUND, SEA_BACKGROUND, GOLDEN, ART_DISPLAY_SCALE, FLY_FLAP_INTERVAL_MS, FLY_FLAP_OFFSET_RATIO, CHAIN } from './constants'
+const SEAWEED_ALPHA = SEA_BACKGROUND.SEAWEED_ALPHA
 import type { AnimalBody } from './physics'
-import { getAnimalImage, hasImage, getSeaAnimalImage, seaArtScale, isSeaSpecies } from './images'
+import { getAnimalImage, hasImage, getSeaAnimalImage, seaArtScale, isSeaSpecies, getSeaWeedImage } from './images'
+import type { SeaweedPlacement } from './seaweed'
 import { calculateDisplayRotation } from '../logic/ecosystem'
 import type { GameMode } from '../logic/spawn'
 
@@ -66,6 +68,7 @@ export function render(
   guideFacing: { isLeft: boolean } = { isLeft: false },
   chainDisplay: ChainDisplay | null = null,
   mode: GameMode = 'land',
+  seaweedLayout: SeaweedPlacement[] | null = null,
 ) {
   const w = ctx.canvas.width
   const h = ctx.canvas.height
@@ -127,10 +130,11 @@ export function render(
     if (rightWidth > 0) {
       ctx.fillRect(rightStart, BOX_HEIGHT, rightWidth, (h / scale) - BOX_HEIGHT)
     }
-    // 海草：海底（砂地の帯の上端）から生える背景の飾り。
-    // 位置と高さは定数（SEA_BACKGROUND.SEAWEED_*）で固定なので、ランダムでも毎フレームも同じ場所。
-    // 生き物より先に描くので、常に生き物の後ろにあり、半透明の緑で絵が見にくくならない。
-    drawSeaWeed(ctx, now)
+    // 海草：海底（砂地の帯の上端）から生える背景の飾り（2027-01-01 変更）。
+    // 画伯の絵（わかめ・こんぶ・ひじき）を、ゲーム開始時に決めた配置で描く。
+    // 配置はプレイ中変わらない。生き物より先に描くので、常に生き物の後ろにあり、
+    // 少し透かして描くので絵が見にくくならない。
+    drawSeaWeedImages(ctx, now, seaweedLayout)
     // 泡：時間に応じてゆっくり上へ上がる（箱の中と外側いっぱいに）
     ctx.fillStyle = SEA_BACKGROUND.BUBBLE_COLOR
     for (let i = 0; i < SEA_BACKGROUND.BUBBLE_COUNT; i++) {
@@ -395,56 +399,49 @@ ctx.stroke()
 }
 
 /**
- * 海版の海草を描く（2027-01-01 追加、背景の飾り）。
+ * 海版の海草の絵を描く（2027-01-01 変更、背景の飾り）。
  *
- * 海底（砂地の帯の上端）から生える。位置・高さ・葉の数は SEA_BACKGROUND の定数で固定で、
- * 毎回同じ場所に生える（ランダムで毎フレーム変わらない）。左右の端と数か所に分けて生やし、
- * 盤面全体は埋めない。半透明の緑なので、生き物の絵より後ろに描けば絵が見にくくならない。
+ * コードで描く海草は廃止し、画伯の絵（わかめ・こんぶ・ひじき）を配置する。
+ * 配置（generateSeaweedLayout の結果）はゲーム開始時に決まり、プレイ中は変わらない。
+ * 絵の色の形は変えない。表示サイズと左右反転のみ。少し透かして描き、
+ * 生き物より先に描くので、常に生き物の後ろにある。
  *
- * 揺れ：泡と同じくらいの控えめな速度で、根を固定軸にゆっくり傾ける。
+ * 揺れ：泡と同じくらいの控えめな速度で、根を軸にゆっくり傾ける（任意、控えめ）。
  *
  * @param ctx キャンバス（箱の中へ translate / scale 済み）
  * @param now 現在の時刻（ms、performance.now() ベース）
+ * @param layout ゲーム開始時に決めた海草の配置。null のときは何も描かない
  */
-function drawSeaWeed(ctx: CanvasRenderingContext2D, now: number) {
+function drawSeaWeedImages(
+  ctx: CanvasRenderingContext2D,
+  now: number,
+  layout: SeaweedPlacement[] | null,
+) {
+  if (!layout || layout.length === 0) return
+
   const baseY = BOX_HEIGHT // 砂地の帯の上端（海底）
-  const leaves = SEA_BACKGROUND.SEAWEED_LEAVES.length
+  const alpha = SEAWEED_ALPHA
 
-  ctx.save()
-  ctx.strokeStyle = SEA_BACKGROUND.SEAWEED_COLOR
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
+  for (const item of layout) {
+    const img = getSeaWeedImage(item.key)
+    if (!img) continue
 
-  for (let i = 0; i < leaves; i++) {
-    const x = BOX_WIDTH * SEA_BACKGROUND.SEAWEED_X_RATIOS[i]
-    const height = BOX_HEIGHT * SEA_BACKGROUND.SEAWEED_HEIGHT_RATIOS[i]
-    const leafCount = SEA_BACKGROUND.SEAWEED_LEAVES[i]
-    // 根の太さ：大きい海草ほど太い
-    ctx.lineWidth = 0.9 + height * 0.02
+    const height = BOX_HEIGHT * item.heightRatio
+    const width = (img.width > 0 && img.height > 0)
+      ? height * (img.width / img.height)
+      : height
+    const x = BOX_WIDTH * item.xRatio
 
-    for (let j = 0; j < leafCount; j++) {
-      // 葉ごとの固定のずれ（位置と高さは固定のまま、揺れの位相だけずらす）
-      const phase = i * 1.7 + j * 0.9
-      // 泡と同じくらいの控えめな揺れ（振幅は高さの約8%）
-      const sway = Math.sin(now / 2200 + phase) * height * 0.08
-      // 葉は根まわりから束になって広がる（左右にずらす）
-      const spread = (j - (leafCount - 1) / 2) * (height * 0.12)
-      const leafX = x + spread
-
-      ctx.beginPath()
-      ctx.moveTo(leafX, baseY)
-      // 真ん中を通る制御点で、根から上へゆっくり湾曲させる
-      ctx.quadraticCurveTo(
-        leafX + spread * 0.6 + sway * 0.5,
-        baseY - height * 0.55,
-        leafX + spread + sway,
-        baseY - height,
-      )
-      ctx.stroke()
-    }
+    ctx.save()
+    ctx.globalAlpha = alpha
+    // 根を海底（baseY）に固定し、左右反転と控えめな揺れを掛けて描く
+    ctx.translate(x, baseY)
+    if (item.flipped) ctx.scale(-1, 1)
+    const sway = Math.sin(now / 2600 + item.phase) * 0.05
+    ctx.rotate(sway)
+    ctx.drawImage(img, -width / 2, -height, width, height)
+    ctx.restore()
   }
-
-  ctx.restore()
 }
 
 /**

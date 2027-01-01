@@ -64,6 +64,7 @@ import { loadAllImages, getAnimalImage, getSeaAnimalImage, isSeaSpecies } from '
 import Ranking from './Ranking.vue'
 import RankingSubmit from './RankingSubmit.vue'
 import type { ChainDisplay } from '../game/render'
+import { generateSeaweedLayout, type SeaweedPlacement } from '../game/seaweed'
 import { checkVersion, markVersionSeen } from '../version-check'
 import { getVersion } from '../version'
 
@@ -87,6 +88,16 @@ function pickNext(mode: GameMode) {
 const nextSpecies = ref<SpeciesDef | SeaSpeciesDef>(pickNext('land').species)
 /** 次の動物の向き（2026-12-12 追加）。右向きと左向きをランダムに決める */
 const nextFacing = ref(pickFacing(Math.random))
+/**
+ * 海草の配置（2027-01-01 追加）。
+ * ゲーム開始時（restart・モード切替）にランダムで決める。プレイ中は変わらない。
+ * 陸版では使わない（null のまま）。
+ */
+let seaweedLayout: SeaweedPlacement[] | null = null
+
+function regenerateSeaweedLayout() {
+  seaweedLayout = gameMode.value === 'sea' ? generateSeaweedLayout(Math.random) : null
+}
 
 /**
  * モード切り替え（2026-12-31 追加）。
@@ -425,6 +436,8 @@ function restart() {
   nextSpecies.value = pickNext(gameMode.value).species
   // 向きもリセット（2026-12-12 追加）
   nextFacing.value = pickFacing(Math.random)
+  // 海草の配置を作り直す（2027-01-01 追加）。海版のときだけ。プレイ中は変わらない。
+  regenerateSeaweedLayout()
   engine = createWorld().engine
   frameCount = 0
   // ランキングの状態もリセット
@@ -935,6 +948,7 @@ function loop(time: number) {
       nextFacing.value,
       chainDisplay.value,
       gameMode.value,
+      seaweedLayout,
     )
   }
 }
